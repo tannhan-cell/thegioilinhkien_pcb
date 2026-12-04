@@ -125,13 +125,13 @@ export const ProductDetailPage: React.FC = () => {
           {/* Right Column: Details & Actions */}
           <div className="lg:col-span-6 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              {/* Brand & Stock */}
+              {/* Category & Stock */}
               <div className="flex items-center justify-between text-xs">
-                <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-semibold font-mono">
-                  {product.brand}
+                <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-semibold">
+                  {product.category}
                 </span>
                 <span className="font-mono text-slate-500">
-                  SKU: <b className="text-slate-800">{product.sku}</b>
+                  Kho: <b className="text-slate-800">{product.stock > 0 ? `Còn ${product.stock} ${product.unit}` : 'Hết hàng'}</b>
                 </span>
               </div>
 

@@ -39,8 +39,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="p-4 flex flex-col flex-1 justify-between space-y-3">
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
-            <span className="text-blue-600 font-semibold">{product.brand}</span>
-            <span>SKU: {product.sku}</span>
+            <span className="text-blue-600 font-semibold truncate">{product.category}</span>
+            <span className="shrink-0">{product.stock > 0 ? 'Còn hàng' : 'Hết hàng'}</span>
           </div>
 
           <Link

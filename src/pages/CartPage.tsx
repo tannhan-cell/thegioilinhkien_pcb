@@ -98,7 +98,6 @@ export const CartPage: React.FC = () => {
                     className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-slate-100 border border-slate-200 shrink-0"
                   />
                   <div>
-                    <div className="text-[11px] font-mono text-slate-400">SKU: {item.product.sku}</div>
                     <Link
                       to={`/products/${item.product.slug}`}
                       className="font-bold text-sm text-slate-800 hover:text-blue-600 transition line-clamp-1"

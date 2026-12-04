@@ -14,7 +14,6 @@ export const ProductsPage: React.FC = () => {
   // Filter States
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
-  const [selectedBrand, setSelectedBrand] = useState('all');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [sortBy, setSortBy] = useState<'newest' | 'price-asc' | 'price-desc'>('newest');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
@@ -42,13 +41,6 @@ export const ProductsPage: React.FC = () => {
     fetchData();
   }, []);
 
-  // Extract all unique brands
-  const brands = useMemo(() => {
-    const set = new Set<string>();
-    products.forEach(p => { if (p.brand) set.add(p.brand); });
-    return Array.from(set);
-  }, [products]);
-
   // Filter and sort products
   const filteredProducts = useMemo(() => {
     return products
@@ -57,17 +49,12 @@ export const ProductsPage: React.FC = () => {
         if (search.trim()) {
           const q = search.toLowerCase();
           const matchName = p.name.toLowerCase().includes(q);
-          const matchSku = p.sku.toLowerCase().includes(q);
-          const matchBrand = p.brand.toLowerCase().includes(q);
-          if (!matchName && !matchSku && !matchBrand) return false;
+          const matchCat = p.category.toLowerCase().includes(q);
+          if (!matchName && !matchCat) return false;
         }
         // Category
         if (selectedCategory !== 'all') {
           if (p.categorySlug !== selectedCategory && p.category !== selectedCategory) return false;
-        }
-        // Brand
-        if (selectedBrand !== 'all') {
-          if (p.brand !== selectedBrand) return false;
         }
         // Stock
         if (onlyInStock && p.stock <= 0) return false;
@@ -79,12 +66,11 @@ export const ProductsPage: React.FC = () => {
         if (sortBy === 'price-desc') return b.price - a.price;
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
-  }, [products, search, selectedCategory, selectedBrand, onlyInStock, sortBy]);
+  }, [products, search, selectedCategory, onlyInStock, sortBy]);
 
   const clearAllFilters = () => {
     setSearch('');
     setSelectedCategory('all');
-    setSelectedBrand('all');
     setOnlyInStock(false);
     setSortBy('newest');
     setSearchParams({});
@@ -107,7 +93,7 @@ export const ProductsPage: React.FC = () => {
         <div className="relative w-full md:w-80">
           <input
             type="text"
-            placeholder="Tìm tên, SKU, mã linh kiện..."
+            placeholder="Tìm tên linh kiện, danh mục..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
@@ -173,23 +159,6 @@ export const ProductsPage: React.FC = () => {
                 </button>
               ))}
             </div>
-          </div>
-
-          {/* Brands */}
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-              Thương Hiệu
-            </h4>
-            <select
-              value={selectedBrand}
-              onChange={(e) => setSelectedBrand(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="all">Tất cả thương hiệu</option>
-              {brands.map(b => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
           </div>
 
           {/* Availability */}

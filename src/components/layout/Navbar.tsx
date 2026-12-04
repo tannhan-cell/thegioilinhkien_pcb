@@ -195,17 +195,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
       {/* 3. PRIMARY BLUE MAIN NAVIGATION BAR (TONE XANH DƯƠNG ĐẶC TRƯNG NHƯ ICDAYROI) */}
       <div className="bg-[#007bff] text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-11 text-xs font-bold uppercase tracking-wider">
+          <div className="flex items-center justify-between h-11 text-[11px] lg:text-xs font-bold uppercase tracking-wider">
             {/* Left: Category Dropdown Button */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setCategoryDropdownOpen(!categoryDropdownOpen)}
-                className="flex items-center gap-2.5 px-4 h-11 bg-blue-800 hover:bg-blue-900 text-white transition select-none shadow-inner"
+                className="flex items-center gap-2 px-3 lg:px-4 h-11 bg-blue-800 hover:bg-blue-900 text-white transition select-none shadow-inner whitespace-nowrap"
               >
-                <Menu className="w-4 h-4" />
+                <Menu className="w-4 h-4 shrink-0" />
                 <span>DANH MỤC SẢN PHẨM</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${categoryDropdownOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${categoryDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {/* Dropdown Menu on Click */}
@@ -247,10 +247,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
             </div>
 
             {/* Middle Nav Items */}
-            <nav className="hidden md:flex items-center h-full">
+            <nav className="hidden lg:flex items-center h-full whitespace-nowrap">
               <Link
                 to="/"
-                className={`px-3.5 h-full flex items-center transition ${
+                className={`px-3 h-full flex items-center transition whitespace-nowrap ${
                   location.pathname === '/' ? 'bg-blue-800 text-white' : 'hover:bg-blue-700/80 text-white/95'
                 }`}
               >
@@ -259,7 +259,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
 
               <Link
                 to="/products"
-                className={`px-3.5 h-full flex items-center transition ${
+                className={`px-3 h-full flex items-center transition whitespace-nowrap ${
                   location.pathname === '/products' ? 'bg-blue-800 text-white' : 'hover:bg-blue-700/80 text-white/95'
                 }`}
               >
@@ -269,7 +269,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
               {/* GIA CÔNG MẠCH IN */}
               <Link
                 to="/pcb-quote?service=pcb"
-                className={`px-3.5 h-full flex items-center transition ${
+                className={`px-3 h-full flex items-center transition whitespace-nowrap ${
                   isPCBActive ? 'bg-blue-800 text-white' : 'hover:bg-blue-700/80 text-white/95'
                 }`}
               >
@@ -279,7 +279,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
               {/* GIA CÔNG HÀN LẮP */}
               <Link
                 to="/pcb-quote?service=assembly"
-                className={`px-3.5 h-full flex items-center transition ${
+                className={`px-3 h-full flex items-center transition whitespace-nowrap ${
                   isAssemblyActive ? 'bg-blue-800 text-white' : 'hover:bg-blue-700/80 text-white/95'
                 }`}
               >
@@ -289,15 +289,15 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
               {/* XEM 3D GERBER */}
               <Link
                 to="/pcb-quote#viewer3d"
-                className="px-3.5 h-full flex items-center gap-1.5 hover:bg-blue-700/80 text-yellow-300 font-bold transition"
+                className="px-3 h-full flex items-center gap-1.5 hover:bg-blue-700/80 text-yellow-300 font-bold transition whitespace-nowrap"
               >
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="w-3.5 h-3.5 shrink-0" />
                 <span>XEM 3D GERBER</span>
               </Link>
 
               <Link
                 to="/pcb-services"
-                className={`px-3.5 h-full flex items-center transition ${
+                className={`px-3 h-full flex items-center transition whitespace-nowrap ${
                   location.pathname === '/pcb-services' ? 'bg-blue-800 text-white' : 'hover:bg-blue-700/80 text-white/95'
                 }`}
               >
@@ -306,7 +306,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
 
               <Link
                 to="/contact"
-                className={`px-3.5 h-full flex items-center transition ${
+                className={`px-3 h-full flex items-center transition whitespace-nowrap ${
                   location.pathname === '/contact' ? 'bg-blue-800 text-white' : 'hover:bg-blue-700/80 text-white/95'
                 }`}
               >
@@ -315,14 +315,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLookup }) => {
             </nav>
 
             {/* Right: Hotline */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <a
                 href={PCB_CONFIG_DATA.CONTACT.zaloUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1 bg-white text-blue-700 hover:bg-sky-50 rounded text-xs font-bold font-mono transition shadow-xs"
+                className="flex items-center gap-1.5 px-3 py-1 bg-white text-blue-700 hover:bg-sky-50 rounded text-xs font-bold font-mono transition shadow-xs whitespace-nowrap"
               >
-                <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
+                <PhoneCall className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                 <span>Hotline: {PCB_CONFIG_DATA.CONTACT.hotlineDisplay}</span>
               </a>
             </div>

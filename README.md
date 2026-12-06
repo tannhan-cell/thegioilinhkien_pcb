@@ -90,3 +90,7 @@ Xem [docs/LAUNCH.md](docs/LAUNCH.md). Các sửa đổi kỹ thuật và chính 
 ## Khi triển khai với cấu hình dữ liệu chưa hợp lệ
 
 Vite kiểm tra URL và public key khi build. Nếu thiếu cấu hình, khóa công khai không hợp lệ hoặc DNS dự án không tồn tại, bản build hiển thị danh mục tham khảo cố định kèm thông báo bảo trì và tắt đặt hàng/quản trị trực tuyến. Không nhận đơn giả hoặc ghi dữ liệu dùng chung vào trình duyệt. Khi Supabase hoạt động và đã áp dụng migration, cấu hình lại biến môi trường rồi redeploy để bật cửa hàng đầy đủ. Lỗi mạng tạm thời không tự đổi sang danh mục mẫu.
+
+## Khởi tạo dự án Supabase trống trong một giao dịch
+
+Chạy `npm run db:prepare` để tạo `supabase/bootstrap.sql`. File này chỉ dùng cho dự án chưa có bảng cửa hàng: tạo schema, áp dụng ngay phân quyền an toàn, khởi tạo thông tin liên hệ hiện có và danh mục đang hiển thị trên website trong cùng một giao dịch. Nếu phát hiện bảng cửa hàng đã tồn tại, script dừng để tránh ghi đè dữ liệu. Với dự án đã vận hành, dùng migration nâng cấp sau khi sao lưu và đối chiếu schema. Chưa tự tạo tài khoản quản trị hoặc đặt mật khẩu cho người dùng.

@@ -1,60 +1,61 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { db } from '../lib/db';
-import { Product, Category } from '../lib/types';
-import { ProductCard } from '../components/shop/ProductCard';
-import { Search, Filter, SlidersHorizontal, X, ArrowUpDown } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { db } from "../lib/db";
+import { Product, Category } from "../lib/types";
+import { ProductCard } from "../components/shop/ProductCard";
+import { useStore } from "../context/StoreContext";
+import {
+  Search,
+  Filter,
+  SlidersHorizontal,
+  X,
+  ArrowUpDown,
+} from "lucide-react";
 
 export const ProductsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { products, categories, loading } = useStore();
 
   // Filter States
-  const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
+  const [search, setSearch] = useState(searchParams.get("search") || "");
+  const [selectedCategory, setSelectedCategory] = useState(
+    searchParams.get("category") || "all",
+  );
   const [onlyInStock, setOnlyInStock] = useState(false);
-  const [sortBy, setSortBy] = useState<'newest' | 'price-asc' | 'price-desc'>('newest');
+  const [sortBy, setSortBy] = useState<"newest" | "price-asc" | "price-desc">(
+    "newest",
+  );
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   useEffect(() => {
-    const cat = searchParams.get('category');
-    if (cat) setSelectedCategory(cat);
+    setSelectedCategory(searchParams.get("category") || "all");
+    setSearch(searchParams.get("search") || "");
   }, [searchParams]);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [prodList, catList] = await Promise.all([
-          db.getProducts(),
-          db.getCategories(),
-        ]);
-        setProducts(prodList);
-        setCategories(catList);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
 
   // Filter and sort products
   const filteredProducts = useMemo(() => {
     return products
-      .filter(p => {
+      .filter((p) => {
         // Search
         if (search.trim()) {
           const q = search.toLowerCase();
           const matchName = p.name.toLowerCase().includes(q);
           const matchCat = p.category.toLowerCase().includes(q);
-          if (!matchName && !matchCat) return false;
+          if (
+            !matchName &&
+            !matchCat &&
+            !p.sku.toLowerCase().includes(q) &&
+            !p.brand.toLowerCase().includes(q)
+          )
+            return false;
         }
         // Category
-        if (selectedCategory !== 'all') {
-          if (p.categorySlug !== selectedCategory && p.category !== selectedCategory) return false;
+        if (selectedCategory !== "all") {
+          if (
+            p.categorySlug !== selectedCategory &&
+            p.category !== selectedCategory
+          )
+            return false;
         }
         // Stock
         if (onlyInStock && p.stock <= 0) return false;
@@ -62,17 +63,19 @@ export const ProductsPage: React.FC = () => {
         return true;
       })
       .sort((a, b) => {
-        if (sortBy === 'price-asc') return a.price - b.price;
-        if (sortBy === 'price-desc') return b.price - a.price;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        if (sortBy === "price-asc") return a.price - b.price;
+        if (sortBy === "price-desc") return b.price - a.price;
+        return (
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
       });
   }, [products, search, selectedCategory, onlyInStock, sortBy]);
 
   const clearAllFilters = () => {
-    setSearch('');
-    setSelectedCategory('all');
+    setSearch("");
+    setSelectedCategory("all");
     setOnlyInStock(false);
-    setSortBy('newest');
+    setSortBy("newest");
     setSearchParams({});
   };
 
@@ -85,7 +88,8 @@ export const ProductsPage: React.FC = () => {
             Linh Kiện Điện Tử
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Phân phối vi điều khiển, module IoT, cảm biến, linh kiện dán SMD chính hãng cho dự án của bạn
+            Phân phối vi điều khiển, module IoT, cảm biến, linh kiện dán SMD
+            chính hãng cho dự án của bạn
           </p>
         </div>
 
@@ -101,7 +105,7 @@ export const ProductsPage: React.FC = () => {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           {search && (
             <button
-              onClick={() => setSearch('')}
+              onClick={() => setSearch("")}
               className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
             >
               <X className="w-4 h-4" />
@@ -110,10 +114,24 @@ export const ProductsPage: React.FC = () => {
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
+        aria-expanded={mobileFilterOpen}
+        className="btn-secondary w-full lg:hidden"
+      >
+        <SlidersHorizontal size={17} />
+        Bộ lọc sản phẩm{mobileFilterOpen ? " · Đóng" : ""}
+      </button>
       {/* Main Grid: Sidebar Filters & Products List */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
         {/* Desktop Sidebar Filters */}
-        <aside className="hidden lg:block space-y-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <aside
+          className={
+            (mobileFilterOpen ? "block" : "hidden") +
+            " lg:block space-y-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs"
+          }
+        >
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
             <span className="font-bold text-sm text-slate-800 flex items-center gap-2">
               <Filter className="w-4 h-4 text-blue-600" />
@@ -135,11 +153,11 @@ export const ProductsPage: React.FC = () => {
             <div className="space-y-1">
               <button
                 type="button"
-                onClick={() => setSelectedCategory('all')}
+                onClick={() => setSelectedCategory("all")}
                 className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                  selectedCategory === 'all'
-                    ? 'bg-blue-50 text-blue-700 font-bold'
-                    : 'text-slate-600 hover:bg-slate-50'
+                  selectedCategory === "all"
+                    ? "bg-blue-50 text-blue-700 font-bold"
+                    : "text-slate-600 hover:bg-slate-50"
                 }`}
               >
                 Tất cả danh mục ({products.length})
@@ -151,8 +169,8 @@ export const ProductsPage: React.FC = () => {
                   onClick={() => setSelectedCategory(c.slug)}
                   className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                     selectedCategory === c.slug
-                      ? 'bg-blue-50 text-blue-700 font-bold'
-                      : 'text-slate-600 hover:bg-slate-50'
+                      ? "bg-blue-50 text-blue-700 font-bold"
+                      : "text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   {c.name}
@@ -180,7 +198,9 @@ export const ProductsPage: React.FC = () => {
           {/* Sorting & Result Count Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200 text-xs">
             <div className="text-slate-500">
-              Tìm thấy <b className="text-slate-800">{filteredProducts.length}</b> sản phẩm
+              Tìm thấy{" "}
+              <b className="text-slate-800">{filteredProducts.length}</b> sản
+              phẩm
             </div>
 
             <div className="flex items-center gap-2">
@@ -200,8 +220,11 @@ export const ProductsPage: React.FC = () => {
           {/* Products Grid */}
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {[1, 2, 3, 4, 5, 6].map(n => (
-                <div key={n} className="h-72 bg-slate-100 rounded-2xl animate-pulse" />
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <div
+                  key={n}
+                  className="h-72 bg-slate-100 rounded-2xl animate-pulse"
+                />
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
@@ -209,7 +232,9 @@ export const ProductsPage: React.FC = () => {
               <div className="w-16 h-16 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
                 <Search className="w-8 h-8" />
               </div>
-              <h3 className="font-bold text-slate-800">Không tìm thấy sản phẩm phù hợp</h3>
+              <h3 className="font-bold text-slate-800">
+                Không tìm thấy sản phẩm phù hợp
+              </h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 Hãy thử thay đổi từ khóa tìm kiếm hoặc bỏ bớt các tiêu chí lọc.
               </p>

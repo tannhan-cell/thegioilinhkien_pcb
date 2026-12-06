@@ -1,8 +1,16 @@
-import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { PCBRequest } from '../../lib/types';
-import { CheckCircle2, Copy, Check, MessageCircle, X, Search } from 'lucide-react';
-import { PCB_CONFIG_DATA } from '../../lib/pricing';
+import { useStore } from "../../context/StoreContext";
+import React, { useState } from "react";
+import { createPortal } from "react-dom";
+import { PCBRequest } from "../../lib/types";
+import {
+  CheckCircle2,
+  Copy,
+  Check,
+  MessageCircle,
+  X,
+  Search,
+} from "lucide-react";
+import { PCB_CONFIG_DATA } from "../../lib/pricing";
 
 interface OrderSuccessModalProps {
   request: PCBRequest | null;
@@ -17,6 +25,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
 
+  const { settings } = useStore();
   if (!request) return null;
 
   const handleCopy = () => {
@@ -47,7 +56,8 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
             Gửi Yêu Cầu Thành Công!
           </h3>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Kỹ thuật viên của Thế Giới Linh Kiện & PCB đang tiến hành kiểm tra file và sẽ liên hệ báo giá sớm nhất.
+            Kỹ thuật viên của Thế Giới Linh Kiện & PCB đang tiến hành kiểm tra
+            file và sẽ liên hệ báo giá sớm nhất.
           </p>
         </div>
 
@@ -66,12 +76,17 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-medium transition border border-blue-200"
               title="Sao chép mã"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              <span>{copied ? "Đã chép" : "Sao chép"}</span>
             </button>
           </div>
           <span className="text-[11px] text-slate-500 block">
-            Số điện thoại nhận báo giá: <b className="text-slate-700">{request.customerPhone}</b>
+            Số điện thoại nhận báo giá:{" "}
+            <b className="text-slate-700">{request.customerPhone}</b>
           </span>
         </div>
 
@@ -90,17 +105,17 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
           </button>
 
           <a
-            href={PCB_CONFIG_DATA.CONTACT.zaloUrl}
+            href={"https://zalo.me/" + settings.zaloPhone.replace(/\D/g, "")}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold rounded-xl border border-emerald-300 transition flex items-center justify-center gap-2 text-sm"
           >
             <MessageCircle className="w-4 h-4" />
-            Nhắn Zalo Với Kỹ Thuật Viên ({PCB_CONFIG_DATA.CONTACT.hotlineDisplay})
+            Nhắn Zalo Với Kỹ Thuật Viên ({settings.hotline})
           </a>
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 };

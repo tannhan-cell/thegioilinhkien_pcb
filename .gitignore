@@ -26,3 +26,7 @@ dist-ssr
 # Environment
 .env
 .env.production
+
+# Browser verification artifacts
+test-results/
+playwright-report/

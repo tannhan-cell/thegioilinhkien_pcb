@@ -1,116 +1,88 @@
-# THẾ GIỚI LINH KIỆN & PCB
-> Hệ sinh thái phân phối linh kiện điện tử chính hãng và Báo giá gia công mạch in PCB / PCBA 3D trực tuyến chuẩn công nghiệp.
+# Thế Giới Linh Kiện & PCB
 
-Dự án được xây dựng hoàn thiện tại thư mục: **`D:\thegioilinhkien-pcb`**  
-Sẵn sàng 100% để bạn deploy lên **Vercel** chỉ trong 1 cú click!
+Website React + TypeScript + Vite, danh mục linh kiện và yêu cầu PCB/PCBA. Website công khai: https://thegioilinhkienpcb.vercel.app/
 
----
+## Chạy tại máy
 
-## 🌟 TÍNH NĂNG NỔI BẬT
-
-### 1. Phân Hệ Đặt Gia Công PCB & PCB Assembly (Tương tự `https://orderpcb.lovable.app/`)
-* **Trình mô phỏng 3D PCB tương tác (Three.js WebGL):**
-  - Xoay 360°, zoom, pan trực quan.
-  - Phím tắt góc nhìn: Mặt trên (TOP), Mặt dưới (BOT), Góc nghiêng 3D (ISO), Tự xoay tự động (Auto-rotate).
-  - Chế độ khung dây (Wireframe).
-  - **Thanh trượt Tách lớp 3D (Explode Slider):** Tách rời các lớp bo mạch để quan sát chi tiết.
-  - **Đổi màu lớp phủ hàn (Solder Mask):** Xanh lá, Xanh dương, Đỏ, Đen, Trắng, Vàng, Tím, Không phủ -> Cập nhật trực tiếp lên bề mặt 3D theo thời gian thực!
-  - **Đổi lớp mạ hoàn thiện (Surface Finish):** Mạ Thiếc (HASL), Mạ Vàng (ENIG), Mạ OSP, Mạ Thiếc không chì -> Thay đổi phản xạ kim loại thực tế!
-  - **Đổi độ dày bo (Thickness) & Kích thước (Dài x Rộng mm):** Mô hình 3D co giãn đúng tỷ lệ kích thước thực!
-* **Soi file Gerber .ZIP trực tiếp trên trình duyệt:**
-  - Kéo thả file Gerber .ZIP, hệ thống tự động phân tích các lớp: `Top Copper (GTL)`, `Bottom Copper (GBL)`, `Solder Mask (GTS/GBS)`, `Drill (NC Drill DRL)`.
-  - Hiển thị badge: **"ĐÃ NHẬN DIỆN CÁC LỚP GERBER - Hợp Lệ Cho Sản Xuất"**.
-* **Cấu hình đa bo mạch (Multi-Tab Specifications):**
-  - Hỗ trợ tạo `Thông số 1`, `Thông số 2`, ... tối đa 10 bo mạch trong 1 lần gửi yêu cầu.
-  - Chuyển đổi linh hoạt giữa: **Gia Công Mạch In (PCB)** và **Hàn Lắp Linh Kiện (PCBA)**.
-  - Đầy đủ thông số: Vật liệu (FR-4, Alu, CEM-1, FPC), số lớp (1-6 lớp), độ dày đồng (0.5oz - 2.0oz), Min Trace/Space, Min Drill, BGA Pitch, Mặt nạ Stencil (Không khung / Có khung), Impedance Control, Mạ nửa lỗ.
-* **Thuật toán tính giá ước tính tức thì:**
-  - Tự động tính toán chi phí tham khảo chuẩn xác theo diện tích bo, số lớp, số lượng và công nghệ mạ.
-* **Gửi yêu cầu báo giá an toàn:**
-  - Tự động ghi nhớ thông tin liên hệ của khách trên trình duyệt để tự điền cho lần sau.
-  - Tạo mã đơn chuẩn nhận dạng cao (VD: `PCB-2026-XXXXXXX`).
-  - Modal thông báo thành công với nút Sao chép mã đơn và nút mở Tra cứu tiến độ.
-
-### 2. Tra Cứu Tiến Độ Đơn Hàng Thời Gian Thực (Order Lookup)
-* Tra cứu nhanh bằng **Số Điện Thoại** hoặc **Mã Đơn Hàng**.
-* Tra cứu đồng thời cả **Đơn Gia Công PCB** và **Đơn Mua Linh Kiện**.
-* **Tiến độ 5 bước trực quan:** `1. Nhận đơn` ➔ `2. Báo giá` ➔ `3. Khách chốt` ➔ `4. Sản xuất` ➔ `5. Giao hàng` ➔ `6. Hoàn tất`.
-* Hiển thị giá báo chính thức và phản hồi kỹ thuật từ Admin.
-
-### 3. Phân Hệ Thương Mại Điện Tử Bán Linh Kiện
-* Danh mục linh kiện phong phú: Vi điều khiển (STM32, ESP32, Arduino), Cảm biến (DHT22, MPU6050), Nguồn hạ áp LM2596, Cuộn điện trở SMD 0805, Jack USB Type-C, Relay Opto...
-* Bộ lọc tìm kiếm thông minh: Tìm kiếm theo tên / SKU / thương hiệu, lọc theo danh mục, lọc còn hàng, sắp xếp theo giá.
-* Trang chi tiết sản phẩm: Gallery ảnh, thuộc tính kỹ thuật chi tiết, link tải Datasheet PDF, tồn kho, chọn số lượng.
-* Giỏ hàng nhanh (Cart Drawer) & Trang giỏ hàng đầy đủ với thanh tiến trình Miễn phí vận chuyển.
-* **Thanh toán chuyên nghiệp:**
-  - Hỗ trợ cả khách vãng lai (Guest) và khách đã đăng ký.
-  - Hình thức thanh toán: **COD (Thu tiền tận nơi)** hoặc **Chuyển khoản VietQR**.
-  - **Tích hợp VietQR Napas 24/7:** Tạo mã QR động tự động điền STK, tên chủ tài khoản, số tiền và nội dung chuyển khoản mã đơn.
-
-### 4. Cổng Quản Trị Admin (`/admin`)
-* **Dashboard:** Biểu đồ doanh thu, số đơn hàng, yêu cầu chờ báo giá, cảnh báo tồn kho thấp.
-* **Quản Lý Yêu Cầu PCB (`/admin/pcb-requests`):** Xem chi tiết thông số bo, danh sách file Gerber, nhập giá báo chính thức, ghi chú kỹ thuật, chuyển trạng thái đơn.
-* **Quản Lý Đơn Hàng Linh Kiện (`/admin/orders`):** Cập nhật trạng thái thanh toán (pending / paid), trạng thái đóng gói và giao hàng.
-* **Quản Lý Sản Phẩm (`/admin/products`):** Thêm linh kiện mới, sửa thông số, điều chỉnh giá bán và số lượng tồn kho.
-* **Cài Đặt Cửa Hàng & VietQR (`/admin/settings`):** Thay đổi Hotline, Zalo, Facebook, thông tin tài khoản ngân hàng (MBBank, STK, Chủ tài khoản), phí vận chuyển và banner thông báo.
-
----
-
-## 🚀 HƯỚNG DẪN TRIỂN KHAI LÊN VERCEL (CHỈ MẤT 1 PHÚT)
-
-Dự án đã được cấu hình file `vercel.json` chuẩn Single Page Application (SPA), đảm bảo khi tải lại trang (F5) không bao giờ bị lỗi 404!
-
-### Cách 1: Deploy qua GitHub (Khuyên dùng - Cực kỳ tiện lợi)
-1. Mở cửa sổ dòng lệnh tại `D:\thegioilinhkien-pcb`:
-   ```bash
-   cd /d D:\thegioilinhkien-pcb
-   git add .
-   git commit -m "Initial commit Thế Giới Linh Kiện & PCB"
-   ```
-2. Tạo 1 repository mới trên GitHub (ví dụ: `thegioilinhkien-pcb`).
-3. Đẩy code lên GitHub:
-   ```bash
-   git remote add origin https://github.com/<tai-khoan-cua-ban>/thegioilinhkien-pcb.git
-   git branch -M main
-   git push -u origin main
-   ```
-4. Đăng nhập [vercel.com](https://vercel.com), bấm **"Add New Project"** ➔ Chọn repo vừa tạo ➔ Bấm **"Deploy"**.  
-   *Vercel sẽ tự động build và cung cấp cho bạn tên miền miễn phí dạng `*.vercel.app`!*
-
-### Cách 2: Deploy trực tiếp bằng Vercel CLI
-1. Cài đặt Vercel CLI (nếu chưa có):
-   ```bash
-   npm i -g vercel
-   ```
-2. Đứng tại thư mục `D:\thegioilinhkien-pcb` và gõ:
-   ```bash
-   vercel
-   ```
-3. Nhấn `Enter` theo các gợi ý mặc định là website được public ngay lập tức!
-
----
-
-## 🗄️ KẾT NỐI SUPABASE (TÙY CHỌN)
-
-Website **đã tích hợp sẵn cơ chế Auto-Fallback**: Ngay cả khi bạn chưa gắn Supabase, website vẫn hoạt động 100% đầy đủ chức năng lưu đơn, đặt PCB, tra cứu và admin.
-
-Khi bạn muốn kết nối Supabase Cloud thực tế:
-1. Tạo một dự án mới tại [supabase.com](https://supabase.com).
-2. Vào mục **SQL Editor** trong Supabase, mở file `supabase/migrations/20261120_init_schema.sql` trong thư mục dự án và bấm **Run** để khởi tạo toàn bộ bảng, RLS và dữ liệu mẫu.
-3. Vào mục **Project Settings ➔ API**, sao chép `Project URL` và `anon key`.
-4. Thêm 2 biến này vào file `.env` trên máy hoặc phần **Environment Variables** trên Vercel:
-   ```env
-   VITE_SUPABASE_URL=https://your-project.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-anon-key-here
-   ```
-
----
-
-## 💻 CHẠY THỬ NGHIỆM TẠI MÁY LOCAL
-
-```bash
-cd /d D:\thegioilinhkien-pcb
+```powershell
+npm ci
 npm run dev
 ```
-Trình duyệt sẽ mở tại địa chỉ: `http://localhost:3000`
-"# thegioilinhkien_pcb" 
+
+Mở http://localhost:3000. Khi chưa cấu hình Supabase, trang công khai chỉ có dữ liệu mẫu để xem trước; thao tác ghi và quản trị bị khóa. Không còn lưu sản phẩm/đơn hàng vào localStorage để giả lập đồng bộ.
+
+## Kết nối dữ liệu thật
+
+1. Tạo/khôi phục dự án Supabase đang hoạt động. URL cấu hình cũ trong môi trường làm việc không phân giải được DNS khi kiểm tra ngày 06/12/2026.
+2. Sao lưu cơ sở dữ liệu đang dùng trước khi nâng cấp. Với dự án mới, chạy lần lượt:
+   - `supabase/migrations/20261120_init_schema.sql`
+   - `supabase/migrations/20261206_secure_shared_store.sql`
+     Nếu đã chạy migration cũ, chỉ chạy migration mới. Chạy hai migration liên tiếp trong giai đoạn thiết lập, trước khi mở cho khách. Migration mới thay toàn bộ policy cũ của năm bảng cửa hàng.
+3. Chỉ chạy `supabase/seed.sql` nếu cần danh mục mẫu. File này không sửa các sản phẩm có SKU đã tồn tại. Có thể tạo lại bằng `npx tsx scripts/generate-seed.ts`.
+4. Trong Supabase Authentication, bật Anonymous Sign-ins để khách vãng lai tạo phiên đặt hàng. Cấu hình CAPTCHA, giới hạn tần suất xác thực và bảo vệ ở cổng mạng theo lưu lượng thực tế. RPC giới hạn số đơn và số lần tra cứu theo phiên; cơ chế này không thay thế giới hạn theo IP.
+5. Tạo tài khoản quản trị trong Authentication > Users, rồi cấp role qua SQL Editor tin cậy:
+   ```sql
+   update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
+   where id = 'UUID_TAI_KHOAN_QUAN_TRI';
+   ```
+   Đăng xuất rồi đăng nhập lại để token nhận quyền mới. Không dùng `user_metadata` để cấp quyền. Không có màn hình “người truy cập đầu tiên tự tạo Master Admin”.
+6. Sao chép `.env.example` thành `.env`, điền URL và public anon/publishable key. Không đặt service-role key hoặc Telegram token trong bất kỳ biến `VITE_*` nào.
+7. Vào `/admin270906` bằng tài khoản đã cấp quyền, cập nhật chủ sở hữu website, mã số thuế, địa chỉ, liên hệ, tài khoản ngân hàng và phí giao hàng. Đường dẫn quản trị không phải biện pháp bảo mật; Supabase Auth và RLS thực thi quyền.
+8. File PCB lưu tại bucket riêng `pcb-files`: tối đa 20 MB/file, namespace theo phiên, quản trị tải được từ thiết bị khác. File không được phát qua URL công khai. Người gửi chỉ có thể xóa file chưa gắn với yêu cầu.
+
+## Đồng bộ giữa thiết bị
+
+Danh mục, giá, tồn kho và cài đặt đọc từ cùng cơ sở dữ liệu. Realtime theo dõi ba bảng công khai; dữ liệu cũng được làm mới khi mở lại tab, khôi phục mạng và mỗi 30 giây khi tab hiển thị. Giỏ hàng là dữ liệu cá nhân từng trình duyệt; thay đổi tồn kho/giá được đối chiếu lại. Các máy phải dùng cùng bản triển khai và cùng dự án Supabase.
+
+Lỗi đọc/ghi được hiển thị, không chuyển sang dữ liệu giả. Máy chủ chốt giá/phí, khóa tồn kho trong giao dịch và chống tạo đơn trùng theo request key. Tra cứu cần đúng mã đơn + số điện thoại và chỉ trả tiến độ tối thiểu. Đơn cũ dùng mã 6–7 chữ số vẫn có thể tra cứu sau khi nhập vào máy chủ.
+
+## Dữ liệu từ phiên bản cũ
+
+Sản phẩm, tài khoản quản trị, đơn và file cũ từng nằm riêng trong mỗi trình duyệt. Không thể lấy các dữ liệu đó từ Vercel/GitHub. Cần xuất và đối soát từ từng thiết bị trước khi chuyển:
+
+- Sản phẩm/danh mục: các khóa `tglk_products_v1`, `tglk_categories_v1`.
+- Đơn: `tglk_commerce_orders_v1`, `tglk_pcb_requests_v1`.
+- File: IndexedDB `TGLK_FILE_STORAGE_V1`.
+
+Giữ bản xuất riêng tư, chuyển ID sản phẩm/đơn sang UUID và giữ quan hệ dòng đơn khi nhập. Không ghi đè kho sản phẩm thật bằng dữ liệu mẫu. Bản mới không đọc dữ liệu cục bộ này để vận hành cửa hàng. Các khóa mật khẩu/quyền quản trị cũ và thông tin tự điền cũ được dọn khi mở bản mới; không xóa các bản đơn/sản phẩm cũ để tránh mất dữ liệu cần chuyển.
+
+## Triển khai Vercel
+
+Repository: https://github.com/tannhan-cell/thegioilinhkien_pcb
+
+Sau khi cơ sở dữ liệu và tài khoản quản trị đã sẵn sàng:
+
+1. Thiết lập `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` trong Vercel cho đúng môi trường.
+2. Dựng Preview Deployment trước; chạy thử bằng hai trình duyệt/thiết bị độc lập.
+3. Xác minh đăng nhập, tạo/sửa/lưu trữ sản phẩm, giá/phí, đặt đơn, tải file từ máy khác, tra cứu, hủy đơn hoàn tồn kho và quyền truy cập.
+4. Đưa bản đã xác minh lên Production. Vercel tự đọc `vercel.json` để xử lý SPA, các header bảo mật và cache tài nguyên có hash. Khóa đồng thời việc nhận đơn khi rollback schema/code nếu hai phiên bản không tương thích.
+
+Các thay đổi mã nguồn chưa tự sửa cấu hình Supabase hoặc môi trường Vercel.
+
+## Thông báo Telegram
+
+Tùy chọn, xử lý phía máy chủ:
+
+- Deploy `supabase/functions/notify-order/index.ts` bằng Supabase CLI với `--no-verify-jwt`.
+- Tạo Supabase Secrets: `WEBHOOK_SECRET` (ngẫu nhiên đủ mạnh), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+- Tạo Database Webhook cho INSERT trên `public.orders` và `public.pcb_requests`, POST tới hàm, header `Authorization: Bearer <WEBHOOK_SECRET>`.
+- Hàm xác thực secret, chỉ gửi mã đơn/loại đơn; không gửi tên, điện thoại, địa chỉ hoặc bản thiết kế. Không phát thông báo thử đến người khác trong quá trình kiểm thử tự động.
+- Kiểm tra lịch sử webhook và xử lý gửi lại nếu lỗi. Gửi lại webhook có thể tạo thông báo trùng, nhưng không tạo thêm đơn hàng.
+
+## Kiểm tra
+
+```powershell
+npm run build
+npm test
+npm run test:e2e
+npm audit
+```
+
+- `npm test`: PostgreSQL chạy bằng PGlite, mô phỏng schema Auth/Storage của Supabase; thực thi migration, RLS, RPC và các tình huống phân quyền/tồn kho.
+- `npm run test:e2e`: Playwright trên Edge, màn hình máy tính và Pixel 7. Auth/REST được mô phỏng bằng fixtures, không gửi đơn thật. Cần cài Microsoft Edge hoặc đổi channel trong cấu hình.
+- Các kiểm tra tại máy không xác nhận DNS, hạ tầng Supabase/Vercel, CAPTCHA, giao email hoặc thanh toán thật.
+
+## Pháp lý & vận hành
+
+Xem [docs/LAUNCH.md](docs/LAUNCH.md). Các sửa đổi kỹ thuật và chính sách không phải chứng nhận tuân thủ pháp luật. Chủ website cần xác minh thông tin pháp nhân, thủ tục thương mại điện tử, nhà cung cấp dữ liệu, thời hạn lưu giữ, đánh giá tác động và quy trình xử lý yêu cầu/sự cố theo trường hợp thực tế.

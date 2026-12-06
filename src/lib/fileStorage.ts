@@ -1,141 +1,63 @@
-// ==========================================
-// THẾ GIỚI LINH KIỆN & PCB - INDEXEDDB FILE STORAGE
-// Lưu trữ và tải trực tiếp file Gerber, BOM, CPL, ZIP dung lượng lớn
-// ==========================================
-
-const DB_NAME = 'TGLK_FILE_STORAGE_V1';
-const STORE_NAME = 'pcb_files';
-
-function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      return reject(new Error('Trình duyệt không hỗ trợ IndexedDB'));
-    }
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = (event) => {
-      const db = (event.target as IDBOpenDBRequest).result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'key' });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-export interface StoredFileRecord {
-  key: string;
-  name: string;
-  size: number;
-  type: string;
-  blob: Blob;
-  savedAt: number;
-}
-
+import { supabase, requireSession } from "./supabase";
+const BUCKET = "pcb-files";
 export const fileStorage = {
-  /**
-   * Lưu file Blob/File vào IndexedDB
-   */
-  async saveFile(key: string, file: File | Blob, originalName?: string): Promise<string> {
-    try {
-      const db = await openDB();
-      const filename = originalName || (file instanceof File ? file.name : key);
-      const cleanKey = key.toLowerCase().trim();
-
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const record: StoredFileRecord = {
-          key: cleanKey,
-          name: filename,
-          size: file.size,
-          type: file.type || 'application/octet-stream',
-          blob: file,
-          savedAt: Date.now(),
-        };
-        const req = store.put(record);
-        req.onsuccess = () => resolve(cleanKey);
-        req.onerror = () => reject(req.error);
+  async saveFile(
+    _key: string,
+    file: File | Blob,
+    originalName?: string,
+  ): Promise<string> {
+    if (!supabase)
+      throw new Error(
+        "Chưa kết nối kho file. Vui lòng liên hệ cửa hàng để gửi thiết kế.",
+      );
+    const name =
+      originalName || (file instanceof File ? file.name : "attachment.zip");
+    if (
+      !/\.(zip|gbr|ger|gtl|gbl|gts|gbs|gto|gbo|gko|drl|csv|xlsx|xls|pdf|txt)$/i.test(
+        name,
+      ) ||
+      file.size === 0 ||
+      file.size > 20 * 1024 * 1024
+    )
+      throw new Error(
+        "File phải là Gerber, ZIP, BOM, PDF hoặc CSV và không vượt quá 20 MB.",
+      );
+    const owner = await requireSession();
+    const key =
+      owner +
+      "/" +
+      crypto.randomUUID() +
+      "/" +
+      name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const { error } = await supabase.storage
+      .from(BUCKET)
+      .upload(key, file, {
+        contentType: "application/octet-stream",
+        upsert: false,
       });
-    } catch (e) {
-      console.warn('Lỗi lưu file vào IndexedDB:', e);
-      return key;
-    }
+    if (error)
+      throw new Error("Không tải được file lên máy chủ. Vui lòng thử lại.");
+    return key;
   },
-
-  /**
-   * Lấy Blob từ IndexedDB bằng key hoặc filename
-   */
-  async getFile(keyOrFilename: string): Promise<Blob | null> {
-    try {
-      const db = await openDB();
-      const cleanKey = keyOrFilename.toLowerCase().trim();
-
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.get(cleanKey);
-
-        req.onsuccess = () => {
-          if (req.result && req.result.blob) {
-            resolve(req.result.blob);
-          } else {
-            // Thử tìm theo tên file nếu key khác
-            const cursorReq = store.openCursor();
-            cursorReq.onsuccess = (e) => {
-              const cursor = (e.target as IDBRequest).result as IDBCursorWithValue;
-              if (cursor) {
-                if (cursor.value.name?.toLowerCase() === cleanKey || cursor.value.key?.includes(cleanKey)) {
-                  resolve(cursor.value.blob);
-                  return;
-                }
-                cursor.continue();
-              } else {
-                resolve(null);
-              }
-            };
-            cursorReq.onerror = () => resolve(null);
-          }
-        };
-        req.onerror = () => resolve(null);
-      });
-    } catch (e) {
-      console.warn('Lỗi đọc file từ IndexedDB:', e);
-      return null;
-    }
+  async getFile(key: string): Promise<Blob | null> {
+    if (!supabase) throw new Error("Chưa kết nối kho file.");
+    const { data, error } = await supabase.storage.from(BUCKET).download(key);
+    if (error)
+      throw new Error("Không tải được file. Vui lòng kiểm tra quyền truy cập.");
+    return data;
   },
-
-  /**
-   * Kích hoạt tải file trực tiếp trên trình duyệt
-   */
-  downloadBlob(blob: Blob, filename: string): void {
+  downloadBlob(blob: Blob, filename: string) {
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
     a.download = filename;
-    document.body.appendChild(a);
     a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 250);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
-
-  /**
-   * Xóa file khỏi IndexedDB
-   */
-  async deleteFile(key: string): Promise<boolean> {
-    try {
-      const db = await openDB();
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.delete(key.toLowerCase().trim());
-        req.onsuccess = () => resolve(true);
-        req.onerror = () => resolve(false);
-      });
-    } catch {
-      return false;
-    }
-  }
+  async deleteFile(key: string) {
+    if (!supabase) return false;
+    const { error } = await supabase.storage.from(BUCKET).remove([key]);
+    if (error) throw error;
+    return true;
+  },
 };

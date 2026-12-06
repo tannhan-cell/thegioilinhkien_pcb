@@ -31,6 +31,7 @@ const migration = readFileSync(
 );
 await pg.exec(migration);
 await pg.exec(migration);
+await pg.exec(readFileSync("supabase/migrations/20261207_pcb_file_mime.sql", "utf8"));
 const a = randomUUID(),
   b = randomUUID(),
   admin = randomUUID(),

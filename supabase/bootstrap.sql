@@ -428,6 +428,17 @@ revoke all on function private.assign_verified_store_owner() from public, anon, 
 drop trigger if exists assign_verified_store_owner on auth.users;
 create trigger assign_verified_store_owner before insert or update of email, email_confirmed_at
 on auth.users for each row execute function private.assign_verified_store_owner();
+-- Storage validates the multipart File MIME, even when the upload header is octet-stream.
+-- Match the document formats already accepted by the form and extension RLS policy.
+update storage.buckets
+set allowed_mime_types = array[
+  'application/octet-stream', 'application/zip', 'application/x-zip-compressed',
+  'application/pdf', 'text/plain', 'text/csv', 'application/csv',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/x-gerber', 'application/gerber'
+]
+where id = 'pcb-files';
 update public.system_settings set "shop_name" = 'Thế Giới Linh Kiện & PCB', "hotline" = '0392.733.577', "zalo_phone" = '0392733577', "facebook_url" = 'https://www.facebook.com/nhan.votan.395', "email" = 'votannhan8@gmail.com', "address" = 'Làng Đại Học, Phường Đông Hòa, TP. Thủ Đức, TP. HCM (Giao hàng toàn quốc)', "bank_code" = 'MB', "bank_name" = 'MBBank (Quân Đội)', "bank_account" = '0392733577', "bank_owner" = 'VO TAN NHAN', "default_shipping_fee" = 30000, "free_shipping_threshold" = 500000, "announcement_text" = 'Nhận gia công PCB & PCBA từ số lượng nhỏ. Liên hệ để được tư vấn cấu hình phù hợp.', "show_announcement" = true, "announcement_speed" = 22, "announcement_bg_color" = '#0284c7', "announcement_text_color" = '#ffffff' where id = 'default';
 -- Optional sample catalog. Review before running; existing rows are preserved.
 insert into public.categories ("id","name","slug","description","icon") values ('c732dc8f-b8f9-773f-4265-f4b199ebe9df','ARDUINO','arduino','Arduino Uno R3, Mega 2560, Nano, Pro Mini và phụ kiện shield','fa-microchip') on conflict (slug) do nothing;

@@ -1,15 +1,32 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { useCart } from '../context/CartContext';
-import { Trash2, Plus, Minus, ArrowRight, ShoppingBag, ArrowLeft, ShieldCheck } from 'lucide-react';
+import React from "react";
+import { useStore } from "../context/StoreContext";
+import { Link } from "react-router-dom";
+import { useCart } from "../context/CartContext";
+import {
+  Trash2,
+  Plus,
+  Minus,
+  ArrowRight,
+  ShoppingBag,
+  ArrowLeft,
+  ShieldCheck,
+} from "lucide-react";
 
 export const CartPage: React.FC = () => {
-  const { cart, updateQuantity, removeFromCart, clearCart, subtotal } = useCart();
+  const { cart, updateQuantity, removeFromCart, clearCart, subtotal } =
+    useCart();
 
-  const freeShippingThreshold = 500000;
+  const { settings } = useStore();
+  const freeShippingThreshold = settings.freeShippingThreshold;
   const missingForFreeShip = Math.max(0, freeShippingThreshold - subtotal);
-  const progressPercent = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
-  const shippingFee = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : 30000;
+  const progressPercent = Math.min(
+    100,
+    Math.round((subtotal / Math.max(1, freeShippingThreshold)) * 100),
+  );
+  const shippingFee =
+    subtotal >= freeShippingThreshold || subtotal === 0
+      ? 0
+      : settings.defaultShippingFee;
   const total = subtotal + shippingFee;
 
   if (cart.length === 0) {
@@ -22,7 +39,8 @@ export const CartPage: React.FC = () => {
           Giỏ Hàng Của Bạn Đang Trống
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
-          Chưa có linh kiện nào trong giỏ. Hãy thêm các sản phẩm điện tử hoặc đặt mạch in PCB ngay!
+          Chưa có linh kiện nào trong giỏ. Hãy thêm các sản phẩm điện tử hoặc
+          đặt mạch in PCB ngay!
         </p>
         <div className="pt-2 flex justify-center gap-3">
           <Link
@@ -72,12 +90,22 @@ export const CartPage: React.FC = () => {
             <div className="flex items-center justify-between text-blue-900 font-medium">
               <span>
                 {missingForFreeShip === 0 ? (
-                  <b className="text-emerald-700">🎉 Đơn hàng của bạn đủ điều kiện MIỄN PHÍ VẬN CHUYỂN!</b>
+                  <b className="text-emerald-700">
+                    🎉 Đơn hàng của bạn đủ điều kiện MIỄN PHÍ VẬN CHUYỂN!
+                  </b>
                 ) : (
-                  <>Mua thêm <b className="font-mono text-blue-700">{missingForFreeShip.toLocaleString('vi-VN')} đ</b> để được FREESHIP!</>
+                  <>
+                    Mua thêm{" "}
+                    <b className="font-mono text-blue-700">
+                      {missingForFreeShip.toLocaleString("vi-VN")} đ
+                    </b>{" "}
+                    để được FREESHIP!
+                  </>
                 )}
               </span>
-              <span className="font-mono text-[11px] text-blue-700 font-bold">{progressPercent}%</span>
+              <span className="font-mono text-[11px] text-blue-700 font-bold">
+                {progressPercent}%
+              </span>
             </div>
             <div className="w-full bg-blue-200/60 rounded-full h-2 overflow-hidden">
               <div
@@ -90,7 +118,10 @@ export const CartPage: React.FC = () => {
           {/* Items Container */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100">
             {cart.map((item) => (
-              <div key={item.product.id} className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div
+                key={item.product.id}
+                className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={item.product.thumbnail || item.product.images[0]}
@@ -105,7 +136,7 @@ export const CartPage: React.FC = () => {
                       {item.product.name}
                     </Link>
                     <div className="text-xs font-mono text-blue-600 font-semibold mt-0.5">
-                      {item.product.price.toLocaleString('vi-VN')} đ
+                      {item.product.price.toLocaleString("vi-VN")} đ
                     </div>
                   </div>
                 </div>
@@ -115,7 +146,9 @@ export const CartPage: React.FC = () => {
                   <div className="flex items-center border border-slate-300 rounded-xl bg-slate-50 overflow-hidden">
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                      onClick={() =>
+                        updateQuantity(item.product.id, item.quantity - 1)
+                      }
                       className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 text-sm font-bold"
                     >
                       <Minus className="w-3 h-3" />
@@ -125,7 +158,9 @@ export const CartPage: React.FC = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                      onClick={() =>
+                        updateQuantity(item.product.id, item.quantity + 1)
+                      }
                       className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 text-sm font-bold"
                     >
                       <Plus className="w-3 h-3" />
@@ -134,7 +169,10 @@ export const CartPage: React.FC = () => {
 
                   {/* Total for item */}
                   <div className="font-mono font-bold text-sm text-slate-900 w-24 text-right">
-                    {(item.product.price * item.quantity).toLocaleString('vi-VN')} đ
+                    {(item.product.price * item.quantity).toLocaleString(
+                      "vi-VN",
+                    )}{" "}
+                    đ
                   </div>
 
                   {/* Delete button */}
@@ -169,12 +207,18 @@ export const CartPage: React.FC = () => {
           <div className="space-y-2 text-xs">
             <div className="flex justify-between text-slate-600">
               <span>Tạm tính sản phẩm:</span>
-              <span className="font-mono font-semibold text-slate-900">{subtotal.toLocaleString('vi-VN')} đ</span>
+              <span className="font-mono font-semibold text-slate-900">
+                {subtotal.toLocaleString("vi-VN")} đ
+              </span>
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Phí vận chuyển dự kiến:</span>
               <span className="font-mono font-semibold text-slate-900">
-                {shippingFee === 0 ? <span className="text-emerald-600">Miễn phí</span> : `${shippingFee.toLocaleString('vi-VN')} đ`}
+                {shippingFee === 0 ? (
+                  <span className="text-emerald-600">Miễn phí</span>
+                ) : (
+                  `${shippingFee.toLocaleString("vi-VN")} đ`
+                )}
               </span>
             </div>
           </div>
@@ -182,7 +226,7 @@ export const CartPage: React.FC = () => {
           <div className="pt-3 border-t border-slate-200 flex justify-between items-baseline">
             <span className="font-bold text-slate-800 text-sm">Tổng cộng:</span>
             <span className="font-mono font-extrabold text-xl text-blue-700">
-              {total.toLocaleString('vi-VN')} đ
+              {total.toLocaleString("vi-VN")} đ
             </span>
           </div>
 

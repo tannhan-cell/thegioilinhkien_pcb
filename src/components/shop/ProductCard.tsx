@@ -1,8 +1,8 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { Product } from '../../lib/types';
-import { useCart } from '../../context/CartContext';
-import { ShoppingCart, Check, Zap } from 'lucide-react';
+import React from "react";
+import { Link } from "react-router-dom";
+import { Product } from "../../lib/types";
+import { useCart } from "../../context/CartContext";
+import { ShoppingCart, Check, Zap } from "lucide-react";
 
 interface ProductCardProps {
   product: Product;
@@ -11,9 +11,12 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useCart();
 
-  const discountPercent = product.comparePrice && product.comparePrice > product.price
-    ? Math.round(((product.comparePrice - product.price) / product.comparePrice) * 100)
-    : 0;
+  const discountPercent =
+    product.comparePrice && product.comparePrice > product.price
+      ? Math.round(
+          ((product.comparePrice - product.price) / product.comparePrice) * 100,
+        )
+      : 0;
 
   return (
     <div className="group flex flex-col bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-xl transition-all duration-300 overflow-hidden relative">
@@ -25,11 +28,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       )}
 
       {/* Product Image */}
-      <Link to={`/products/${product.slug}`} className="relative block aspect-square bg-slate-100 overflow-hidden">
+      <Link
+        to={`/products/${product.slug}`}
+        className="relative block aspect-square bg-slate-100 overflow-hidden"
+      >
         <img
-          src={product.thumbnail || product.images[0]}
+          src={
+            product.thumbnail || product.images[0] || "/product-placeholder.svg"
+          }
           alt={product.name}
-          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+          className="w-full h-full object-contain object-center p-5 group-hover:scale-105 transition-transform duration-500"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = "/product-placeholder.svg";
+          }}
           loading="lazy"
         />
         <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -38,14 +50,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       {/* Info Body */}
       <div className="p-4 flex flex-col flex-1 justify-between space-y-3">
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
-            <span className="text-blue-600 font-semibold truncate">{product.category}</span>
-            <span className="shrink-0">{product.stock > 0 ? 'Còn hàng' : 'Hết hàng'}</span>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 font-medium">
+            <span className="text-blue-600 font-semibold truncate">
+              {product.category}
+            </span>
+            <span className="shrink-0">
+              {product.stock > 0 ? "Còn hàng" : "Hết hàng"}
+            </span>
           </div>
 
           <Link
             to={`/products/${product.slug}`}
-            className="block font-semibold text-sm text-slate-800 group-hover:text-blue-600 transition line-clamp-2 leading-snug"
+            className="font-semibold text-sm text-slate-800 group-hover:text-blue-600 transition line-clamp-2 min-h-10 leading-5"
             title={product.name}
           >
             {product.name}
@@ -55,12 +71,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         {/* Price & Action */}
         <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
           <div>
-            <div className="text-base sm:text-lg font-bold font-mono text-blue-700">
-              {product.price.toLocaleString('vi-VN')} đ
+            <div className="text-base sm:text-lg font-bold text-blue-700">
+              {product.price.toLocaleString("vi-VN")} đ
             </div>
             {product.comparePrice && product.comparePrice > product.price && (
               <div className="text-xs text-slate-400 font-mono line-through">
-                {product.comparePrice.toLocaleString('vi-VN')} đ
+                {product.comparePrice.toLocaleString("vi-VN")} đ
               </div>
             )}
           </div>

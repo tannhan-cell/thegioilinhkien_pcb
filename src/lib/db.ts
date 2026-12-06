@@ -1,376 +1,342 @@
-// ====================================================
-// THẾ GIỚI LINH KIỆN & PCB - DATABASE & STORAGE LAYER
-// ====================================================
-import { supabase, isSupabaseConfigured } from './supabase';
-import { 
-  Product, 
-  Category, 
-  SystemSettings, 
-  CommerceOrder, 
+import { supabase, isSupabaseConfigured, requireSession } from "./supabase";
+import {
+  Product,
+  Category,
+  SystemSettings,
+  CommerceOrder,
   PCBRequest,
-  AdminAccount
-} from './types';
-import { DEFAULT_SETTINGS, INITIAL_CATEGORIES, INITIAL_PRODUCTS } from './mockData';
-import { telegramService } from './telegram';
+} from "./types";
+import {
+  DEFAULT_SETTINGS,
+  INITIAL_CATEGORIES,
+  INITIAL_PRODUCTS,
+} from "./mockData";
+import { validateProduct, normalizePhone } from "./validation";
 
-const STORAGE_KEYS = {
-  SETTINGS: 'tglk_system_settings_v1',
-  PRODUCTS: 'tglk_products_v1',
-  CATEGORIES: 'tglk_categories_v1',
-  ORDERS: 'tglk_commerce_orders_v1',
-  PCB_REQUESTS: 'tglk_pcb_requests_v1',
-  CUSTOMER_PROFILE: 'pcb_quote_customer_profile_v3',
-  ADMIN_ACCOUNT: 'tglk_master_admin_v1',
-  ADMIN_SESSION: 'tglk_admin_session_v1'
+// The API owns shared data. Never report a successful local-only write.
+const client = () => {
+  if (!supabase)
+    throw new Error(
+      "Cửa hàng chưa kết nối máy chủ. Vui lòng liên hệ hotline để đặt hàng.",
+    );
+  return supabase;
 };
-
-// Safe localStorage helper
-function getLocal<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw);
-  } catch (e) {
-    return fallback;
+const fields = (row: Record<string, unknown>, camel: boolean) =>
+  Object.fromEntries(
+    Object.entries(row)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [
+        camel
+          ? key.replace(/_([a-z])/g, (_, c) => c.toUpperCase())
+          : key.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase()),
+        value,
+      ]),
+  );
+export const fromRow = <T>(row: unknown): T =>
+  fields(row as Record<string, unknown>, true) as T;
+export const toRow = (row: object) =>
+  fields(row as Record<string, unknown>, false);
+function checked<T>({
+  data,
+  error,
+}: {
+  data: T;
+  error: { message: string; code?: string } | null;
+}): T {
+  if (error) {
+    const message =
+      error.code === "23505"
+        ? "Mã SKU hoặc đường dẫn đã tồn tại. Vui lòng dùng mã khác."
+        : error.code === "42501"
+          ? "Bạn không có quyền thực hiện thao tác này. Vui lòng đăng nhập lại."
+          : error.message;
+    window.dispatchEvent(new CustomEvent("store:error", { detail: message }));
+    throw new Error(message);
   }
+  return data;
 }
-
-function setLocal<T>(key: string, value: T): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {}
-}
-
+const updated = () => window.dispatchEvent(new Event("store:updated"));
 export const db = {
-  // ----------------------------------------
-  // ADMIN AUTHENTICATION (Master Admin Setup)
-  // ----------------------------------------
-  async getAdminAccount(): Promise<AdminAccount | null> {
-    return getLocal<AdminAccount | null>(STORAGE_KEYS.ADMIN_ACCOUNT, null);
-  },
-
-  async registerFirstAdmin(email: string, name: string, password: string): Promise<AdminAccount> {
-    const existing = await this.getAdminAccount();
-    if (existing) {
-      throw new Error('Tài khoản Quản Trị Viên đầu tiên đã được tạo. Không thể đăng ký thêm.');
-    }
-
-    const newAdmin: AdminAccount = {
-      email: email.trim().toLowerCase(),
-      name: name.trim() || 'Admin Master',
-      passwordHash: btoa(password), // Simple base64 encode for secure local match
-      createdAt: new Date().toISOString(),
-    };
-
-    setLocal(STORAGE_KEYS.ADMIN_ACCOUNT, newAdmin);
-    return newAdmin;
-  },
-
-  async verifyAdminLogin(email: string, password: string): Promise<boolean> {
-    const admin = await this.getAdminAccount();
-    if (!admin) return false;
-    const matchEmail = admin.email === email.trim().toLowerCase();
-    const matchPass = admin.passwordHash === btoa(password);
-    return matchEmail && matchPass;
-  },
-
-  getAdminSession(): boolean {
-    return getLocal<boolean>(STORAGE_KEYS.ADMIN_SESSION, false);
-  },
-
-  setAdminSession(logged: boolean): void {
-    setLocal(STORAGE_KEYS.ADMIN_SESSION, logged);
-  },
-
-  // ----------------------------------------
-  // SETTINGS
-  // ----------------------------------------
   async getSettings(): Promise<SystemSettings> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase.from('system_settings').select('*').single();
-        if (!error && data) return data as SystemSettings;
-      } catch (e) {}
-    }
-    const s = getLocal<SystemSettings>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
-    if (!s.email || s.email.includes('thegioilinhkienpcb.vn')) {
-      s.email = 'votannhan8@gmail.com';
-    }
-    return s;
+    if (!isSupabaseConfigured) return { ...DEFAULT_SETTINGS };
+    const row = checked(
+      await client()
+        .from("system_settings")
+        .select("*")
+        .eq("id", "default")
+        .single(),
+    );
+    return { ...DEFAULT_SETTINGS, ...fromRow<SystemSettings>(row) };
   },
-
-  async saveSettings(settings: SystemSettings): Promise<SystemSettings> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('system_settings').upsert({ id: 'default', ...settings });
-      } catch (e) {}
-    }
-    setLocal(STORAGE_KEYS.SETTINGS, settings);
-    return settings;
+  async saveSettings(settings: SystemSettings) {
+    if (
+      ![settings.defaultShippingFee, settings.freeShippingThreshold].every(
+        (v) => Number.isFinite(v) && v >= 0,
+      )
+    )
+      throw new Error("Phí vận chuyển không hợp lệ.");
+    if (
+      !["MB", "VCB", "TCB", "ICB", "BIDV", "ACB"].includes(settings.bankCode) ||
+      !/^\d{6,30}$/.test(settings.bankAccount)
+    )
+      throw new Error("Vui lòng chọn ngân hàng và số tài khoản hợp lệ.");
+    const row = toRow(settings);
+    delete row.updated_at;
+    delete row.telegram_bot_token;
+    delete row.telegram_chat_id;
+    delete row.enable_telegram_notify;
+    const saved = checked(
+      await client()
+        .from("system_settings")
+        .upsert({ ...row, id: "default" })
+        .select()
+        .single(),
+    );
+    updated();
+    return fromRow<SystemSettings>(saved);
   },
-
-  // ----------------------------------------
-  // CATEGORIES
-  // ----------------------------------------
   async getCategories(): Promise<Category[]> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase.from('categories').select('*');
-        if (!error && data && data.length) return data as Category[];
-      } catch (e) {}
-    }
-    return getLocal<Category[]>(STORAGE_KEYS.CATEGORIES, INITIAL_CATEGORIES);
+    if (!isSupabaseConfigured) return INITIAL_CATEGORIES;
+    return checked(
+      await client().from("categories").select("*").order("name"),
+    ).map(fromRow<Category>);
   },
-
-  async saveCategory(cat: Category): Promise<Category> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('categories').upsert(cat);
-      } catch (e) {}
-    }
-    const categories = await this.getCategories();
-    const index = categories.findIndex(c => c.id === cat.id);
-    if (index >= 0) {
-      categories[index] = cat;
-    } else {
-      categories.push(cat);
-    }
-    setLocal(STORAGE_KEYS.CATEGORIES, categories);
-    return cat;
+  async saveCategory(category: Category) {
+    if (!category.name.trim() || !category.slug.trim())
+      throw new Error("Vui lòng nhập tên danh mục.");
+    const row = toRow(category);
+    delete row.product_count;
+    const saved = checked(
+      await client().from("categories").upsert(row).select().single(),
+    );
+    updated();
+    return fromRow<Category>(saved);
   },
-
-  async deleteCategory(id: string): Promise<void> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('categories').delete().eq('id', id);
-      } catch (e) {}
-    }
-    const categories = await this.getCategories();
-    const filtered = categories.filter(c => c.id !== id);
-    setLocal(STORAGE_KEYS.CATEGORIES, filtered);
+  async deleteCategory(id: string) {
+    const category = (await this.getCategories()).find((c) => c.id === id);
+    if (
+      (await this.getProducts(true)).some(
+        (p) => p.categorySlug === category?.slug,
+      )
+    )
+      throw new Error("Hãy chuyển sản phẩm sang danh mục khác trước khi xóa.");
+    checked(
+      await client().from("categories").delete().eq("id", id).select().single(),
+    );
+    updated();
   },
-
-  // ----------------------------------------
-  // PRODUCTS
-  // ----------------------------------------
-  async getProducts(): Promise<Product[]> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
-        if (!error && data && data.length) return data as Product[];
-      } catch (e) {}
-    }
-    return getLocal<Product[]>(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS);
+  async getProducts(includeHidden = false): Promise<Product[]> {
+    if (!isSupabaseConfigured)
+      return INITIAL_PRODUCTS.filter((p) => p.status === "active");
+    let query = client()
+      .from("products")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (!includeHidden) query = query.eq("status", "active");
+    return checked(await query).map(fromRow<Product>);
   },
-
   async getProductBySlug(slug: string): Promise<Product | null> {
-    const products = await this.getProducts();
-    return products.find(p => p.slug === slug || p.id === slug) || null;
+    if (!isSupabaseConfigured)
+      return (
+        INITIAL_PRODUCTS.find(
+          (p) => p.slug === slug && p.status === "active",
+        ) || null
+      );
+    const row = checked(
+      await client()
+        .from("products")
+        .select("*")
+        .eq("slug", slug)
+        .eq("status", "active")
+        .maybeSingle(),
+    );
+    return row ? fromRow<Product>(row) : null;
   },
-
-  async saveProduct(product: Product): Promise<Product> {
-    const products = await this.getProducts();
-    const index = products.findIndex(p => p.id === product.id);
-    if (index >= 0) {
-      products[index] = product;
-    } else {
-      products.unshift(product);
-    }
-    setLocal(STORAGE_KEYS.PRODUCTS, products);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('products').upsert(product);
-      } catch (e) {}
-    }
-    return product;
+  async saveProduct(product: Product) {
+    validateProduct(product);
+    const saved = checked(
+      await client()
+        .from("products")
+        .upsert(
+          toRow({ ...product, comparePrice: product.comparePrice ?? null }),
+        )
+        .select()
+        .single(),
+    );
+    updated();
+    return fromRow<Product>(saved);
   },
-
-  async deleteProduct(id: string): Promise<void> {
-    const products = await this.getProducts();
-    const filtered = products.filter(p => p.id !== id);
-    setLocal(STORAGE_KEYS.PRODUCTS, filtered);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('products').delete().eq('id', id);
-      } catch (e) {}
-    }
+  async deleteProduct(id: string) {
+    checked(
+      await client()
+        .from("products")
+        .update({ status: "archived" })
+        .eq("id", id)
+        .select()
+        .single(),
+    );
+    updated();
   },
-
-  // ----------------------------------------
-  // COMMERCE ORDERS
-  // ----------------------------------------
   async getCommerceOrders(): Promise<CommerceOrder[]> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
-        if (!error && data) return data as CommerceOrder[];
-      } catch (e) {}
-    }
-    return getLocal<CommerceOrder[]>(STORAGE_KEYS.ORDERS, []);
+    return checked(
+      await client()
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false }),
+    ).map(fromRow<CommerceOrder>);
   },
-
-  async createCommerceOrder(order: Omit<CommerceOrder, 'id' | 'orderCode' | 'createdAt'>): Promise<CommerceOrder> {
-    const randomHex = Math.floor(100000 + Math.random() * 900000);
-    const newOrder: CommerceOrder = {
-      ...order,
-      id: 'ord-' + Date.now(),
-      orderCode: `TLK-${new Date().getFullYear()}-${randomHex}`,
-      createdAt: new Date().toISOString(),
-    };
-
-    const orders = await this.getCommerceOrders();
-    orders.unshift(newOrder);
-    setLocal(STORAGE_KEYS.ORDERS, orders);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('orders').insert(newOrder);
-      } catch (e) {}
-    }
-
-    // Send Telegram Notification
-    this.getSettings().then(settings => {
-      telegramService.notifyCommerceOrder(newOrder, settings);
-    });
-
-    return newOrder;
+  async createCommerceOrder(
+    order: Omit<CommerceOrder, "id" | "orderCode" | "createdAt">,
+    requestKey = crypto.randomUUID(),
+  ) {
+    await requireSession();
+    const row = checked(
+      await client().rpc("place_commerce_order", {
+        payload: {
+          ...order,
+          customerPhone: normalizePhone(order.customerPhone),
+          requestKey,
+          consentVersion: "2026-12-06",
+        },
+      }),
+    );
+    updated();
+    return fromRow<CommerceOrder>(row);
   },
-
-  async updateCommerceOrder(id: string, updates: Partial<CommerceOrder>): Promise<CommerceOrder | null> {
-    const orders = await this.getCommerceOrders();
-    const index = orders.findIndex(o => o.id === id || o.orderCode === id);
-    if (index === -1) return null;
-
-    orders[index] = { ...orders[index], ...updates, updatedAt: new Date().toISOString() };
-    setLocal(STORAGE_KEYS.ORDERS, orders);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('orders').update(updates).eq('id', orders[index].id);
-      } catch (e) {}
-    }
-    return orders[index];
+  async getReceipt(code: string): Promise<CommerceOrder | null> {
+    await requireSession();
+    const row = checked(
+      await client()
+        .from("orders")
+        .select("*")
+        .eq("order_code", code)
+        .maybeSingle(),
+    );
+    return row ? fromRow<CommerceOrder>(row) : null;
   },
-
-  async deleteCommerceOrder(id: string): Promise<boolean> {
-    const orders = await this.getCommerceOrders();
-    const filtered = orders.filter(o => o.id !== id && o.orderCode !== id);
-    setLocal(STORAGE_KEYS.ORDERS, filtered);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('orders').delete().or(`id.eq.${id},orderCode.eq.${id}`);
-      } catch (e) {}
-    }
+  async updateCommerceOrder(id: string, updates: Partial<CommerceOrder>) {
+    const row = checked(
+      await client()
+        .from("orders")
+        .update(
+          toRow({
+            paymentStatus: updates.paymentStatus,
+            orderStatus: updates.orderStatus,
+          }),
+        )
+        .eq("id", id)
+        .select()
+        .single(),
+    );
+    updated();
+    return fromRow<CommerceOrder>(row);
+  },
+  async deleteCommerceOrder(id: string) {
+    await this.updateCommerceOrder(id, { orderStatus: "cancelled" });
     return true;
   },
-
-  // ----------------------------------------
-  // PCB REQUESTS
-  // ----------------------------------------
   async getPCBRequests(): Promise<PCBRequest[]> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase.from('pcb_requests').select('*').order('created_at', { ascending: false });
-        if (!error && data) return data as PCBRequest[];
-      } catch (e) {}
-    }
-    return getLocal<PCBRequest[]>(STORAGE_KEYS.PCB_REQUESTS, []);
+    return checked(
+      await client()
+        .from("pcb_requests")
+        .select("*")
+        .order("created_at", { ascending: false }),
+    ).map(fromRow<PCBRequest>);
   },
-
-  async createPCBRequest(requestData: Omit<PCBRequest, 'id' | 'orderCode' | 'createdAt' | 'status'>): Promise<PCBRequest> {
-    const randomHex = Math.floor(1000000 + Math.random() * 9000000);
-    const newRequest: PCBRequest = {
-      ...requestData,
-      id: 'pcb-' + Date.now(),
-      orderCode: `PCB-${new Date().getFullYear()}-${randomHex}`,
-      status: 'pending_quote',
-      statusText: 'Chờ báo giá',
-      createdAt: new Date().toISOString(),
-    };
-
-    const requests = await this.getPCBRequests();
-    requests.unshift(newRequest);
-    setLocal(STORAGE_KEYS.PCB_REQUESTS, requests);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('pcb_requests').insert(newRequest);
-      } catch (e) {}
-    }
-
-    // Send Telegram Notification
-    this.getSettings().then(settings => {
-      telegramService.notifyPCBRequest(newRequest, settings);
-    });
-
-    return newRequest;
+  async createPCBRequest(
+    request: Omit<PCBRequest, "id" | "orderCode" | "createdAt" | "status">,
+    requestKey = crypto.randomUUID(),
+  ) {
+    await requireSession();
+    const specs = request.specs.map(
+      ({
+        rawGerberFile: _raw,
+        topSvg: _top,
+        bottomSvg: _bottom,
+        gerberAnalysis: _analysis,
+        ...spec
+      }) => ({
+        ...spec,
+        files: (spec.files || []).map(({ name, size, type, fileKey }) => ({
+          name,
+          size,
+          type,
+          fileKey,
+        })),
+      }),
+    );
+    const row = checked(
+      await client().rpc("place_pcb_request", {
+        payload: {
+          ...request,
+          customerPhone: normalizePhone(request.customerPhone),
+          specs,
+          requestKey,
+          consentVersion: "2026-12-06",
+        },
+      }),
+    );
+    updated();
+    return fromRow<PCBRequest>(row);
   },
-
-  async updatePCBRequest(id: string, updates: Partial<PCBRequest>): Promise<PCBRequest | null> {
-    const requests = await this.getPCBRequests();
-    const index = requests.findIndex(r => r.id === id || r.orderCode === id);
-    if (index === -1) return null;
-
-    requests[index] = { ...requests[index], ...updates, updatedAt: new Date().toISOString() };
-    setLocal(STORAGE_KEYS.PCB_REQUESTS, requests);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('pcb_requests').update(updates).eq('id', requests[index].id);
-      } catch (e) {}
-    }
-    return requests[index];
+  async updatePCBRequest(id: string, updates: Partial<PCBRequest>) {
+    const row = checked(
+      await client()
+        .from("pcb_requests")
+        .update(
+          toRow({
+            status: updates.status,
+            statusText: updates.statusText,
+            quotePrice: updates.quotePrice,
+            adminNotes: updates.adminNotes,
+          }),
+        )
+        .eq("id", id)
+        .select()
+        .single(),
+    );
+    updated();
+    return fromRow<PCBRequest>(row);
   },
-
-  async deletePCBRequest(id: string): Promise<boolean> {
-    const requests = await this.getPCBRequests();
-    const filtered = requests.filter(r => r.id !== id && r.orderCode !== id);
-    setLocal(STORAGE_KEYS.PCB_REQUESTS, filtered);
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('pcb_requests').delete().or(`id.eq.${id},orderCode.eq.${id}`);
-      } catch (e) {}
-    }
+  async deletePCBRequest(id: string) {
+    await this.updatePCBRequest(id, { status: "cancelled" });
     return true;
   },
-
-  // ----------------------------------------
-  // SEARCH / LOOKUP (Both Commerce & PCB)
-  // ----------------------------------------
-  async lookupOrder(query: string): Promise<{ commerce: CommerceOrder[]; pcb: PCBRequest[] }> {
-    const clean = query.trim().toLowerCase();
-    const rawDigits = query.replace(/\D/g, '');
-
-    const allCommerce = await this.getCommerceOrders();
-    const allPCB = await this.getPCBRequests();
-
-    const matchedCommerce = allCommerce.filter(o => {
-      const codeMatch = o.orderCode.toLowerCase().includes(clean);
-      const phoneMatch = rawDigits.length >= 6 && o.customerPhone.replace(/\D/g, '').includes(rawDigits);
-      return codeMatch || phoneMatch;
-    });
-
-    const matchedPCB = allPCB.filter(r => {
-      const codeMatch = r.orderCode.toLowerCase().includes(clean);
-      const phoneMatch = rawDigits.length >= 6 && r.customerPhone.replace(/\D/g, '').includes(rawDigits);
-      return codeMatch || phoneMatch;
-    });
-
-    return { commerce: matchedCommerce, pcb: matchedPCB };
+  async lookupOrder(
+    code: string,
+    phone = "",
+  ): Promise<{ commerce: CommerceOrder[]; pcb: PCBRequest[] }> {
+    if (
+      !/^(TLK|PCB)-\d{4}-[A-Z0-9]{6,12}$/i.test(code.trim()) ||
+      !/^0\d{9}$/.test(normalizePhone(phone))
+    )
+      throw new Error("Nhập đầy đủ mã đơn hàng và số điện thoại đã đặt hàng.");
+    await requireSession();
+    const result = checked(
+      await client().rpc("lookup_order", {
+        code: code.trim().toUpperCase(),
+        phone: normalizePhone(phone),
+      }),
+    );
+    return {
+      commerce: (result.commerce || []).map(fromRow<CommerceOrder>),
+      pcb: (result.pcb || []).map(fromRow<PCBRequest>),
+    };
   },
-
-  // ----------------------------------------
-  // CUSTOMER LOCAL PROFILE
-  // ----------------------------------------
-  getCustomerProfile(): { name?: string; phone?: string; email?: string; address?: string } {
-    return getLocal(STORAGE_KEYS.CUSTOMER_PROFILE, {});
+  getCustomerProfile(): {
+    name?: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+  } {
+    try {
+      return JSON.parse(sessionStorage.getItem("tglk_contact") || "{}");
+    } catch {
+      return {};
+    }
   },
-
-  saveCustomerProfile(profile: { name?: string; phone?: string; email?: string; address?: string }): void {
-    setLocal(STORAGE_KEYS.CUSTOMER_PROFILE, profile);
-  }
+  saveCustomerProfile(profile: object) {
+    sessionStorage.setItem("tglk_contact", JSON.stringify(profile));
+  },
 };

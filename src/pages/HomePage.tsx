@@ -1,281 +1,382 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { db } from '../lib/db';
-import { Product, Category } from '../lib/types';
-import { ProductCard } from '../components/shop/ProductCard';
-import { 
-  Sparkles, 
-  Cpu, 
-  Layers, 
-  Wrench, 
-  Clock, 
-  ArrowRight, 
-  CheckCircle2, 
-  ChevronRight,
-  ShieldCheck,
+import React from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Cpu,
+  Layers,
+  Wrench,
   Truck,
-  Eye,
-  Menu
-} from 'lucide-react';
-import { PCB_CONFIG_DATA } from '../lib/pricing';
-
-interface HomePageProps {
-  onOpenLookup: () => void;
-}
-
-export const HomePage: React.FC<HomePageProps> = ({ onOpenLookup }) => {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [prodList, catList] = await Promise.all([
-          db.getProducts(),
-          db.getCategories(),
-        ]);
-        setProducts(prodList);
-        setCategories(catList);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
-
-  const featuredProducts = products.filter(p => p.isFeatured).slice(0, 8);
-  const newProducts = products.slice(0, 8);
-
+  Headphones,
+  PackageCheck,
+  ChevronRight,
+  Zap,
+  CircuitBoard,
+} from "lucide-react";
+import { useStore } from "../context/StoreContext";
+import { ProductCard } from "../components/shop/ProductCard";
+export const HomePage: React.FC<{ onOpenLookup: () => void }> = ({
+  onOpenLookup,
+}) => {
+  const { products, categories, settings, loading } = useStore();
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-8 font-sans">
-      {/* 1. MAIN GRID: LEFT CATEGORY SIDEBAR + RIGHT BANNER (Y HỆT ẢNH ICDAYROI) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Danh mục sản phẩm Sidebar (Col 3) */}
-        <div className="hidden lg:block lg:col-span-3">
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-xs">
-            <div className="bg-[#007bff] text-white px-4 py-2.5 font-bold text-xs uppercase tracking-wider flex items-center gap-2">
-              <Menu className="w-4 h-4" />
-              <span>DANH MỤC SẢN PHẨM</span>
-            </div>
-            <div className="divide-y divide-slate-100 text-xs">
-              {categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  to={`/products?category=${cat.slug}`}
-                  className="px-3.5 py-2.5 flex items-center justify-between text-slate-700 hover:text-blue-600 hover:bg-sky-50 transition group font-medium"
-                >
-                  <span className="flex items-center gap-2 group-hover:translate-x-1 transition-transform">
-                    <span className="text-slate-400 text-[10px]">▶</span>
-                    <span>{cat.name}</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400 group-hover:text-blue-600">›</span>
-                </Link>
-              ))}
-
-              {/* PCB & PCBA Fast Links */}
-              <Link
-                to="/pcb-quote?service=pcb"
-                className="px-3.5 py-2.5 flex items-center justify-between text-blue-700 bg-sky-50/60 hover:bg-sky-100 font-bold transition"
-              >
-                <span className="flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5 text-blue-600" />
-                  <span>GIA CÔNG MẠCH IN (PCB)</span>
-                </span>
-                <span className="text-[10px] bg-blue-600 text-white px-1.5 py-0.5 rounded">HOT</span>
-              </Link>
-
-              <Link
-                to="/pcb-quote?service=assembly"
-                className="px-3.5 py-2.5 flex items-center justify-between text-orange-700 bg-orange-50/60 hover:bg-orange-100 font-bold transition"
-              >
-                <span className="flex items-center gap-2">
-                  <Wrench className="w-3.5 h-3.5 text-orange-600" />
-                  <span>GIA CÔNG HÀN LẮP (PCBA)</span>
-                </span>
-                <span className="text-[10px] bg-orange-600 text-white px-1.5 py-0.5 rounded">NEW</span>
-              </Link>
-            </div>
+    <div className="site-container space-y-14 pb-16 pt-6">
+      {settings.showAnnouncement && settings.announcementText && (
+        <div className="flex items-start gap-2 text-xs leading-relaxed text-slate-500">
+          <Zap size={15} className="shrink-0 text-blue-600" />
+          <span>{settings.announcementText}</span>
+        </div>
+      )}
+      <section className="hero-panel relative isolate grid overflow-hidden rounded-[28px] bg-[#0b1730] text-white lg:grid-cols-[1.1fr_1fr]">
+        <div className="relative z-10 px-7 py-12 sm:p-12 lg:p-14">
+          <span className="eyebrow text-blue-300">
+            <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-blue-400" />
+            CÙNG BẠN HIỆN THỰC HÓA Ý TƯỞNG
+          </span>
+          <h1 className="mt-6 text-[38px] font-bold leading-[1.2] tracking-tight sm:text-5xl lg:text-[52px]">
+            Từ ý tưởng
+            <br />
+            đến <span className="text-[#80b7ff]">bo mạch</span>
+            <br />
+            thực tế.
+          </h1>
+          <p className="mt-6 max-w-md text-sm leading-7 text-slate-400">
+            Tìm đúng linh kiện. Đặt mạch in theo yêu cầu.
+            <br className="hidden sm:block" /> Một điểm đến cho hành trình sáng
+            tạo của bạn.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/products" className="btn-primary">
+              Khám phá linh kiện
+              <ArrowRight size={17} />
+            </Link>
+            <Link
+              to="/pcb-quote"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-3.5 text-sm font-semibold hover:bg-white/10"
+            >
+              Đặt gia công PCB
+              <ArrowUpRight size={17} />
+            </Link>
+          </div>
+          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-[11px] text-slate-400">
+            <span className="flex items-center gap-2">
+              <PackageCheck size={15} className="text-blue-300" />
+              Từ linh kiện đến thành phẩm
+            </span>
+            <span className="flex items-center gap-2">
+              <Truck size={15} className="text-blue-300" />
+              Giao hàng toàn quốc
+            </span>
           </div>
         </div>
-
-        {/* Right: Hero Banner (Col 9) - Đã thay ảnh banner chuẩn theo hình */}
-        <div className="lg:col-span-9 space-y-3.5">
-          <div className="relative rounded-lg overflow-hidden border border-slate-200 shadow-xs bg-slate-900 group">
-            <Link to="/products" className="block">
-              <img 
-                src="/images/banner-hero.jpg" 
-                alt="Chuyên phân phối sỉ lẻ linh kiện điện tử & gia công bo mạch PCB" 
-                className="w-full h-auto object-cover block"
+        <div
+          className="relative hidden min-h-[460px] items-center justify-center lg:flex"
+          aria-hidden="true"
+        >
+          <div className="hero-orbit" />
+          <svg
+            viewBox="0 0 520 430"
+            className="relative w-full max-w-[560px] p-6"
+          >
+            <defs>
+              <linearGradient id="board" x1="0" x2="1" y1="0" y2="1">
+                <stop stopColor="#234a69" />
+                <stop offset="1" stopColor="#102c44" />
+              </linearGradient>
+              <filter id="shadow">
+                <feDropShadow
+                  dx="0"
+                  dy="22"
+                  stdDeviation="18"
+                  floodOpacity=".4"
+                />
+              </filter>
+              <pattern
+                id="dots"
+                width="20"
+                height="20"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="1" cy="1" r="1" fill="#709bb9" opacity=".18" />
+              </pattern>
+            </defs>
+            <rect width="520" height="430" fill="url(#dots)" />
+            <g
+              transform="translate(55,35) rotate(-13 205 180)"
+              filter="url(#shadow)"
+            >
+              <rect
+                x="16"
+                y="26"
+                width="380"
+                height="320"
+                rx="25"
+                fill="#061d31"
+                stroke="#477491"
               />
-            </Link>
-          </div>
-
-          {/* Quick Actions cho Gia Công Bo Mạch & Xem 3D */}
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              to="/pcb-quote?service=pcb"
-              className="flex-1 sm:flex-initial px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs uppercase tracking-wider transition shadow-xs flex items-center justify-center gap-2"
-            >
-              <Layers className="w-4 h-4" />
-              <span>ĐẶT GIA CÔNG MẠCH IN (149K)</span>
-            </Link>
-
-            <Link
-              to="/pcb-quote#viewer3d"
-              className="flex-1 sm:flex-initial px-5 py-2.5 bg-white hover:bg-slate-50 text-blue-700 border border-blue-200 font-bold rounded-lg text-xs uppercase tracking-wider transition shadow-2xs flex items-center justify-center gap-2"
-            >
-              <Eye className="w-4 h-4 text-blue-600" />
-              <span>XEM 3D GERBER TRỰC TUYẾN</span>
-            </Link>
-          </div>
-
-          {/* Quick Value Badges */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 bg-white border border-slate-200 rounded-lg flex items-center gap-2.5 shadow-2xs">
-              <Truck className="w-5 h-5 text-blue-600 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-800">Giao Toàn Quốc</div>
-                <div className="text-[11px] text-slate-500">Đường bộ & Hỏa tốc bay</div>
-              </div>
-            </div>
-            <div className="p-3 bg-white border border-slate-200 rounded-lg flex items-center gap-2.5 shadow-2xs">
-              <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-800">100% Bảo Mật File</div>
-                <div className="text-[11px] text-slate-500">Bảo vệ bản quyền thiết kế</div>
-              </div>
-            </div>
-            <div className="p-3 bg-white border border-slate-200 rounded-lg flex items-center gap-2.5 shadow-2xs">
-              <CheckCircle2 className="w-5 h-5 text-sky-600 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-800">Kiểm Tra DFM Miễn Phí</div>
-                <div className="text-[11px] text-slate-500">Kỹ sư kiểm tra trước khi phơi</div>
-              </div>
-            </div>
-            <div className="p-3 bg-white border border-slate-200 rounded-lg flex items-center gap-2.5 shadow-2xs">
-              <Sparkles className="w-5 h-5 text-amber-500 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-800">Xem 3D Thời Gian Thực</div>
-                <div className="text-[11px] text-slate-500">Auto đo kích thước Gerber</div>
-              </div>
-            </div>
+              <rect
+                x="16"
+                y="16"
+                width="380"
+                height="320"
+                rx="25"
+                fill="url(#board)"
+                stroke="#6b9bb3"
+                strokeWidth="2"
+              />
+              {[35, 375].flatMap((x) =>
+                [36, 316].map((y) => (
+                  <circle
+                    key={x + "-" + y}
+                    cx={x}
+                    cy={y}
+                    r="7"
+                    fill="#0b1730"
+                    stroke="#7aafbd"
+                    strokeWidth="3"
+                  />
+                )),
+              )}
+              <g stroke="#568e9d" strokeWidth="2" fill="none" opacity=".8">
+                <path d="M40 90H120V135H155M40 115H105V150H155M40 140H85V175H155M40 250H100V210H155M40 275H120V225H155M245 135H285V85H360M245 155H305V110H360M245 200H290V275H360M245 220H270V300H360M170 115V70H220V45M190 115V90H245V45M210 245V290H185V320M230 245V310H250V320" />
+              </g>
+              <rect
+                x="145"
+                y="110"
+                width="110"
+                height="140"
+                rx="5"
+                fill="#111d2c"
+                stroke="#54717c"
+                strokeWidth="2"
+              />
+              <rect
+                x="158"
+                y="124"
+                width="84"
+                height="112"
+                rx="3"
+                fill="#1a2c3c"
+                stroke="#40576a"
+              />
+              <text
+                x="200"
+                y="170"
+                textAnchor="middle"
+                fill="#a9c8d9"
+                fontSize="14"
+                fontFamily="monospace"
+              >
+                TGLK
+              </text>
+              <text
+                x="200"
+                y="188"
+                textAnchor="middle"
+                fill="#5f879e"
+                fontSize="8"
+                fontFamily="monospace"
+              >
+                DESIGNED TO CREATE
+              </text>
+              <circle cx="168" cy="135" r="3" fill="#6e8c9b" />
+              {Array.from({ length: 10 }, (_, i) => (
+                <g key={i} fill="#a5b2b2">
+                  <rect x="132" y={120 + i * 12} width="13" height="5" rx="1" />
+                  <rect x="255" y={120 + i * 12} width="13" height="5" rx="1" />
+                </g>
+              ))}
+              {Array.from({ length: 12 }, (_, i) => (
+                <g key={i}>
+                  <rect
+                    x={60 + i * 24}
+                    y="40"
+                    width="12"
+                    height="21"
+                    rx="2"
+                    fill="#091725"
+                    stroke="#63888c"
+                  />
+                  <circle cx={66 + i * 24} cy="50" r="3" fill="#d8b47d" />
+                </g>
+              ))}
+              {[80, 115, 290, 325].map((x, i) => (
+                <g key={x}>
+                  <rect
+                    x={x}
+                    y={i < 2 ? 175 : 165}
+                    width="22"
+                    height="35"
+                    rx="3"
+                    fill="#0e1c2a"
+                    stroke="#6c8a93"
+                  />
+                  <rect
+                    x={x + 2}
+                    y={i < 2 ? 173 : 163}
+                    width="18"
+                    height="6"
+                    fill="#b7ad93"
+                  />
+                </g>
+              ))}
+              <text
+                x="45"
+                y="307"
+                fill="#85b5be"
+                fontSize="9"
+                fontFamily="monospace"
+                letterSpacing="2"
+              >
+                IDEA → PROTOTYPE → PRODUCT
+              </text>
+              <circle cx="350" cy="245" r="5" fill="#59dab7" />
+              <circle cx="350" cy="245" r="10" fill="#59dab7" opacity=".14" />
+            </g>
+          </svg>
+          <div className="absolute bottom-10 right-8 rounded-2xl border border-white/10 bg-white/[.06] px-5 py-4 backdrop-blur-md">
+            <p className="text-[10px] tracking-[.15em] text-blue-300">
+              YOUR NEXT PROJECT
+            </p>
+            <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              Bắt đầu từ đây.
+            </p>
           </div>
         </div>
-      </div>
-
-      {/* 2. SẢN PHẨM MỚI (Y HỆT BỐ CỤC ẢNH ICDAYROI) */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between border-b-2 border-blue-600 pb-2">
-          <h2 className="text-base sm:text-lg font-bold text-blue-700 uppercase tracking-wide flex items-center gap-2">
-            <span>SẢN PHẨM MỚI</span>
-          </h2>
-          <Link
-            to="/products"
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1"
-          >
-            <span>Xem thêm tất cả</span>
-            <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        {loading ? (
-          <div className="p-12 text-center text-slate-400 text-xs">Đang tải sản phẩm...</div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {newProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        )}
       </section>
-
-      {/* 3. SẢN PHẨM BÁN CHẠY */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between border-b-2 border-sky-600 pb-2">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 uppercase tracking-wide flex items-center gap-2">
-            <span>SẢN PHẨM NỔI BẬT & BÁN CHẠY</span>
-          </h2>
-          <Link
-            to="/products"
-            className="text-xs font-semibold text-sky-600 hover:text-sky-800 flex items-center gap-1"
-          >
-            <span>Xem thêm</span>
-            <ChevronRight className="w-4 h-4" />
+      <div className="grid grid-cols-1 gap-5 border-b border-slate-200 pb-9 sm:grid-cols-3">
+        {[
+          [Truck, "Giao hàng toàn quốc", "Đóng gói cẩn thận, giao đến tận tay"],
+          [
+            CircuitBoard,
+            "PCB & PCBA theo yêu cầu",
+            "Từ mẫu thử đến sản xuất hàng loạt",
+          ],
+          [
+            Headphones,
+            "Đồng hành cùng dự án",
+            "Hỗ trợ lựa chọn linh kiện và kỹ thuật",
+          ],
+        ].map(([Icon, title, desc]: any) => (
+          <div key={title} className="flex items-center gap-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-blue-600">
+              <Icon size={22} strokeWidth={1.6} />
+            </span>
+            <div>
+              <h3 className="text-sm font-semibold">{title}</h3>
+              <p className="mt-1 text-xs text-slate-500">{desc}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <section>
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow text-blue-600">TÌM ĐÚNG THỨ BẠN CẦN</span>
+            <h2>Khám phá danh mục</h2>
+          </div>
+          <Link to="/products">
+            Tất cả danh mục
+            <ArrowUpRight size={17} />
           </Link>
         </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-          {featuredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {categories.slice(0, 6).map((cat, i) => (
+            <Link
+              key={cat.id}
+              to={"/products?category=" + cat.slug}
+              className="group rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-md"
+            >
+              <span className="mb-5 inline-flex rounded-xl bg-slate-50 p-3 text-blue-600">
+                {i % 3 === 0 ? (
+                  <Cpu size={23} />
+                ) : i % 3 === 1 ? (
+                  <Layers size={23} />
+                ) : (
+                  <Zap size={23} />
+                )}
+              </span>
+              <h3 className="text-xs font-semibold leading-5">{cat.name}</h3>
+              <p className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+                {products.filter((p) => p.categorySlug === cat.slug).length} sản
+                phẩm
+                <ChevronRight size={14} />
+              </p>
+            </Link>
           ))}
         </div>
       </section>
-
-      {/* 4. SEO LOCAL CONTENT — Thủ Đức, Làng Đại Học, TP.HCM */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs">
-        <div className="max-w-4xl mx-auto space-y-3">
-          <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide border-b border-slate-200 pb-2">
-            Linh Kiện Điện Tử & Gia Công Mạch In PCB Tại Thủ Đức, TP. Hồ Chí Minh
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700 leading-relaxed">
-            <div className="space-y-2">
-              <p>
-                <span className="font-bold text-slate-900">Thế Giới Linh Kiện & PCB</span> tọa lạc tại{' '}
-                <span className="font-semibold text-blue-700">Làng Đại Học, Phường Đông Hòa, TP. Thủ Đức, TP. Hồ Chí Minh</span> —
-                chuyên cung cấp linh kiện điện tử Arduino, Raspberry Pi, IC, cảm biến, module cho sinh viên{' '}
-                <span className="font-semibold">ĐHQG TP.HCM, ĐH Bách Khoa, ĐH Quốc Tế</span> và toàn khu vực Thủ Đức.
-              </p>
-              <p>
-                Dịch vụ <span className="font-semibold text-[#004d26]">gia công mạch in PCB</span> từ 1 đến 32 lớp, giá từ{' '}
-                <span className="font-bold text-red-600">149.000đ</span> với công nghệ xem <span className="font-semibold">3D Gerber WebGL</span> trực tuyến,
-                tự động đo kích thước từ file Gerber và báo giá tức thì.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <p>
-                Dịch vụ <span className="font-semibold text-[#004d26]">hàn lắp linh kiện SMT/PCBA</span> chuyên nghiệp,
-                hỗ trợ 0402, BGA, QFN, kiểm tra quang học AOI sau lò Reflow.
-                Giao hàng toàn quốc qua <span className="font-semibold">ViettelPost, GHTK, VNPost</span>.
-              </p>
-              <p>
-                Phục vụ khách hàng tại <span className="font-semibold">Thủ Đức, Bình Dương, Đồng Nai, TP.HCM</span> và toàn quốc.
-                Hỗ trợ sinh viên Làng Đại Học, quận 9 (Thủ Đức), Dĩ An Bình Dương.
-                Hotline Zalo: <span className="font-bold text-blue-700">0392.733.577</span>
-              </p>
-            </div>
+      <section>
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow text-blue-600">
+              SẴN SÀNG CHO DỰ ÁN MỚI
+            </span>
+            <h2>Linh kiện nổi bật</h2>
           </div>
+          <Link to="/products">
+            Xem tất cả
+            <ArrowRight size={17} />
+          </Link>
         </div>
-      </section>
-
-      {/* 5. DUAL PCB SERVICES SHOWCASE BANNER */}
-      <section className="bg-gradient-to-r from-blue-700 via-sky-600 to-blue-800 text-white rounded-xl p-6 sm:p-8 shadow-md">
-        <div className="max-w-4xl mx-auto text-center space-y-4">
-          <span className="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-mono font-bold uppercase tracking-wider inline-block">
-            DỊCH VỤ GIA CÔNG MẠCH IN HÀNG ĐẦU
-          </span>
-          <h3 className="text-2xl sm:text-3xl font-black font-display tracking-tight">
-            Gia Công Bo Mạch In PCB & Hàn Lắp Dán SMT Trọn Gói
-          </h3>
-          <p className="text-xs sm:text-sm text-sky-100 max-w-2xl mx-auto leading-relaxed">
-            Hỗ trợ từ 5 bo mẫu thử nghiệm đến hàng vạn sản phẩm thương mại. Miễn phí kiểm tra DFM, tự động đo kích thước chính xác từ file Gerber và xem 3D trực quan trên nền tảng WebGL.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <Link
-              to="/pcb-quote?service=pcb"
-              className="px-7 py-3 bg-white text-blue-700 hover:bg-sky-50 font-bold rounded-lg text-xs uppercase tracking-wider transition shadow"
-            >
-              Đặt Gia Công Mạch In (PCB)
-            </Link>
-            <Link
-              to="/pcb-quote?service=assembly"
-              className="px-7 py-3 bg-[#f37021] hover:bg-[#d85d10] text-white font-bold rounded-lg text-xs uppercase tracking-wider transition shadow"
-            >
-              Đặt Gia Công Hàn Lắp (PCBA)
-            </Link>
+        {loading ? (
+          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-80 animate-pulse rounded-2xl bg-slate-200"
+              />
+            ))}
           </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+            {[
+              ...products.filter((p) => p.isFeatured),
+              ...products.filter((p) => !p.isFeatured),
+            ]
+              .slice(0, 8)
+              .map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+          </div>
+        )}
+        {!loading && !products.length && (
+          <p className="rounded-2xl border bg-white p-10 text-center text-sm text-slate-500">
+            Cửa hàng đang cập nhật sản phẩm. Vui lòng quay lại sau.
+          </p>
+        )}
+      </section>
+      <section className="grid gap-6 rounded-3xl border border-blue-100 bg-[#edf3fc] p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div>
+          <span className="eyebrow text-blue-600">
+            TỪ THIẾT KẾ ĐẾN SẢN XUẤT
+          </span>
+          <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+            Bo mạch của bạn. Chuyên môn của chúng tôi.
+          </h2>
+          <p className="mt-4 max-w-xl text-sm leading-7 text-slate-500">
+            Cấu hình PCB, tải file Gerber và xem mô hình 3D ngay trên trình
+            duyệt. Gửi yêu cầu để nhận báo giá phù hợp với dự án.
+          </p>
+          <button
+            onClick={onOpenLookup}
+            className="mt-4 text-xs font-semibold text-blue-600 underline underline-offset-4"
+          >
+            Đã đặt hàng? Tra cứu tiến độ
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-3 lg:flex-col">
+          <Link to="/pcb-quote" className="btn-primary">
+            <Layers size={18} />
+            Báo giá PCB
+            <ArrowUpRight size={17} />
+          </Link>
+          <Link to="/pcb-assembly" className="btn-secondary">
+            <Wrench size={18} />
+            Lắp ráp PCBA
+            <ArrowUpRight size={17} />
+          </Link>
         </div>
       </section>
     </div>

@@ -1,415 +1,549 @@
-import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { db } from '../../lib/db';
-import { Product, Category } from '../../lib/types';
-import { 
-  Package, 
-  Search, 
-  Plus, 
-  Edit3, 
-  Trash2, 
-  X, 
-  Save, 
-  Image as ImageIcon,
-  FolderPlus,
-  Layers,
+import React, { useEffect, useMemo, useState } from "react";
+import { db } from "../../lib/db";
+import { Category, Product } from "../../lib/types";
+import { slugify } from "../../lib/validation";
+import {
+  Package,
+  Plus,
+  Search,
+  Pencil,
+  Archive,
+  X,
+  Download,
   Check,
-  UploadCloud,
-  Link as LinkIcon,
+  ImagePlus,
+  AlertTriangle,
   RefreshCw,
-  CheckCircle2
-} from 'lucide-react';
-
+} from "lucide-react";
+import { Dialog } from "../../components/ui/Dialog";
+const money = (n: number) => n.toLocaleString("vi-VN") + " ₫";
+const blank = (): Product => ({
+  id: crypto.randomUUID(),
+  sku: "",
+  name: "",
+  slug: "",
+  category: "",
+  categorySlug: "",
+  brand: "",
+  price: 0,
+  stock: 0,
+  unit: "Cái",
+  images: [],
+  thumbnail: "",
+  description: "",
+  attributes: [],
+  status: "draft",
+  isFeatured: false,
+  createdAt: new Date().toISOString(),
+});
 export const AdminProductsPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  // Quick add category state
-  const [showAddCatInline, setShowAddCatInline] = useState(false);
-  const [newCatName, setNewCatName] = useState('');
-
-  // Form State
-  const [name, setName] = useState('');
-  const [sku, setSku] = useState('');
-  const [category, setCategory] = useState('');
-  const [brand, setBrand] = useState('');
-  const [price, setPrice] = useState<number>(0);
-  const [comparePrice, setComparePrice] = useState<number>(0);
-  const [stock, setStock] = useState<number>(100);
-  const [unit, setUnit] = useState('Cái');
-  const [thumbnail, setThumbnail] = useState('');
-  const [imageInputMode, setImageInputMode] = useState<'upload' | 'url'>('upload');
-  const [isUploadingImage, setIsUploadingImage] = useState(false);
-  const [description, setDescription] = useState('');
-  const [datasheetUrl, setDatasheetUrl] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-
-  // Canvas-based client-side image compression (max 800px, 82% quality => ~40-70KB)
-  const compressImage = (file: File, maxWidth = 800, quality = 0.82): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = (event) => {
-        const img = new Image();
-        img.src = event.target?.result as string;
-        img.onload = () => {
-          let { width, height } = img;
-          if (width > maxWidth) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            resolve(img.src);
-            return;
-          }
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        };
-        img.onerror = (e) => reject(e);
-      };
-      reader.onerror = (e) => reject(e);
-    });
-  };
-
-  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      alert('Vui lòng chọn file định dạng hình ảnh (JPG, PNG, WEBP)!');
-      return;
-    }
-    setIsUploadingImage(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
+  const [stock, setStock] = useState("");
+  const [page, setPage] = useState(1);
+  const [form, setForm] = useState<Product | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [newCategory, setNewCategory] = useState("");
+  const [imageBusy, setImageBusy] = useState(false);
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const refresh = async () => {
+    setError("");
     try {
-      const dataUrl = await compressImage(file);
-      setThumbnail(dataUrl);
-    } catch (err) {
-      console.error('Error compressing image:', err);
-      alert('Lỗi xử lý hình ảnh. Vui lòng thử lại!');
-    } finally {
-      setIsUploadingImage(false);
-      e.target.value = '';
-    }
-  };
-
-  const handleDropImage = async (e: React.DragEvent<HTMLElement>) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    setIsUploadingImage(true);
-    try {
-      const dataUrl = await compressImage(file);
-      setThumbnail(dataUrl);
-    } catch (err) {
-      console.error('Error compressing image:', err);
-    } finally {
-      setIsUploadingImage(false);
-    }
-  };
-
-  const fetchAll = async () => {
-    try {
-      const [prodList, catList] = await Promise.all([
-        db.getProducts(),
+      const [p, c] = await Promise.all([
+        db.getProducts(true),
         db.getCategories(),
       ]);
-      setProducts(prodList);
-      setCategories(catList);
-      if (catList.length > 0 && !category) {
-        setCategory(catList[0].name);
-      }
+      setProducts(p);
+      setCategories(c);
     } catch (e) {
-      console.error(e);
+      setError((e as Error).message);
     } finally {
       setLoading(false);
     }
   };
-
   useEffect(() => {
-    fetchAll();
+    refresh();
   }, []);
-
-  const handleAddNewCategory = async () => {
-    if (!newCatName.trim()) return;
-    const catSlug = newCatName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
-    const newCat: Category = {
-      id: 'cat-' + Date.now(),
-      name: newCatName.trim(),
-      slug: catSlug || 'linh-kien-' + Date.now(),
-      description: 'Linh kiện ' + newCatName.trim(),
-      icon: 'fa-microchip',
-      productCount: 0,
-    };
-
-    await db.saveCategory(newCat);
-    await fetchAll();
-    setCategory(newCat.name);
-    setNewCatName('');
-    setShowAddCatInline(false);
+  useEffect(() => {
+    setPage(1);
+    setSelected([]);
+  }, [search, category, status, stock]);
+  const filtered = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          (!search ||
+            [p.name, p.sku, p.brand]
+              .join(" ")
+              .toLowerCase()
+              .includes(search.toLowerCase())) &&
+          (!category || p.categorySlug === category) &&
+          (!status || p.status === status) &&
+          (!stock ||
+            (stock === "empty" ? p.stock === 0 : p.stock > 0 && p.stock <= 10)),
+      ),
+    [products, search, category, status, stock],
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / 12));
+  const currentPage = Math.min(page, pages);
+  const visible = filtered.slice((currentPage - 1) * 12, currentPage * 12);
+  const edit = (patch: Partial<Product>) =>
+    setForm((f) => (f ? { ...f, ...patch } : null));
+  const open = (p?: Product) => {
+    setFormError("");
+    setForm(p ? structuredClone(p) : blank());
   };
-
-  const handleDeleteCategory = async (id: string, catName: string) => {
-    if (window.confirm(`Bạn có chắc chắn muốn xóa danh mục "${catName}" không?`)) {
-      await db.deleteCategory(id);
-      await fetchAll();
-      if (category === catName) {
-        setCategory(categories.find(c => c.id !== id)?.name || '');
-      }
-    }
-  };
-
-  const openNewModal = () => {
-    setSelectedProduct(null);
-    setName('');
-    setSku('SKU-' + Math.floor(1000 + Math.random() * 9000));
-    setCategory(categories[0]?.name || 'Vi điều khiển & Mạch nạp');
-    setBrand('OEM');
-    setPrice(50000);
-    setComparePrice(0);
-    setStock(100);
-    setUnit('Cái');
-    setThumbnail('');
-    setDescription('');
-    setDatasheetUrl('');
-    setShowAddCatInline(false);
-    setImageInputMode('upload');
-    setIsModalOpen(true);
-  };
-
-  const openEditModal = (p: Product) => {
-    setSelectedProduct(p);
-    setName(p.name);
-    setSku(p.sku);
-    setCategory(p.category);
-    setBrand(p.brand);
-    setPrice(p.price);
-    setComparePrice(p.comparePrice || 0);
-    setStock(p.stock);
-    setUnit(p.unit);
-    setThumbnail(p.thumbnail || '');
-    setDescription(p.description);
-    setDatasheetUrl(p.datasheetUrl || '');
-    setShowAddCatInline(false);
-    setImageInputMode(p.thumbnail && p.thumbnail.startsWith('http') ? 'url' : 'upload');
-    setIsModalOpen(true);
-  };
-
-  const handleDelete = async (id: string) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa linh kiện này?')) {
-      await db.deleteProduct(id);
-      await fetchAll();
-    }
-  };
-
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
+  const archive = async (ids: string[]) => {
+    if (
+      !ids.length ||
+      !confirm(
+        "Lưu trữ " +
+          ids.length +
+          " sản phẩm? Sản phẩm sẽ được ẩn khỏi cửa hàng.",
+      )
+    )
+      return;
+    setSaving(true);
     try {
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
-      const catObj = categories.find(c => c.name === category);
-
-      const finalThumb = thumbnail.trim() || 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600';
-
-      const productPayload: Product = {
-        id: selectedProduct ? selectedProduct.id : 'prod-' + Date.now(),
-        sku: sku.trim(),
-        name: name.trim(),
-        slug: selectedProduct ? selectedProduct.slug : slug,
-        category,
-        categorySlug: catObj ? catObj.slug : 'linh-kien',
-        brand: brand.trim(),
-        price: Number(price),
-        comparePrice: comparePrice > 0 ? Number(comparePrice) : undefined,
-        stock: Number(stock),
-        unit: unit.trim(),
-        thumbnail: finalThumb,
-        images: [finalThumb],
-        description: description.trim(),
-        datasheetUrl: datasheetUrl.trim() || undefined,
-        attributes: selectedProduct?.attributes || [],
-        status: 'active',
-        createdAt: selectedProduct ? selectedProduct.createdAt : new Date().toISOString(),
-      };
-
-      await db.saveProduct(productPayload);
-      await fetchAll();
-      setIsModalOpen(false);
+      for (const id of ids) await db.deleteProduct(id);
+      setSelected([]);
+      setNotice("Đã lưu trữ sản phẩm.");
     } catch (e) {
-      alert('Lỗi lưu sản phẩm: ' + e);
+      setError((e as Error).message);
     } finally {
-      setIsSaving(false);
+      await refresh();
+      setSaving(false);
     }
   };
-
-  const filtered = products.filter(p => {
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      return p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+  const uploadImage = async (file?: File) => {
+    if (!file) return;
+    setFormError("");
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      setFormError("Ảnh JPG, PNG hoặc WebP, tối đa 5 MB.");
+      return;
     }
-    return true;
-  });
-
+    setImageBusy(true);
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas
+        .getContext("2d")!
+        .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const image = canvas.toDataURL("image/webp", 0.8);
+      if (image.length > 450000)
+        throw new Error(
+          "Ảnh còn quá lớn sau khi nén. Vui lòng chọn ảnh đơn giản hơn.",
+        );
+      edit({
+        thumbnail: image,
+        images: [image, ...(form?.images || []).slice(1)],
+      });
+    } catch (e) {
+      setFormError((e as Error).message);
+    } finally {
+      setImageBusy(false);
+    }
+  };
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form || saving || imageBusy) return;
+    setSaving(true);
+    setFormError("");
+    try {
+      const cat = categories.find((c) => c.slug === form.categorySlug);
+      if (!cat) throw new Error("Vui lòng chọn danh mục.");
+      await db.saveProduct({
+        ...form,
+        category: cat.name,
+        slug: form.slug || slugify(form.name),
+        thumbnail: form.thumbnail || "/product-placeholder.svg",
+        images: form.images.length
+          ? form.images
+          : [form.thumbnail || "/product-placeholder.svg"],
+      });
+      setForm(null);
+      setNotice("Đã lưu sản phẩm lên máy chủ.");
+      await refresh();
+    } catch (e) {
+      setFormError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const exportCSV = () => {
+    const cell = (v: unknown) =>
+      '"' +
+      String(v ?? "")
+        .replace(/^[=+@-]/, "'$&")
+        .replace(/"/g, '""') +
+      '"';
+    const csv =
+      "\ufeff" +
+      [
+        [
+          "SKU",
+          "Tên",
+          "Danh mục",
+          "Thương hiệu",
+          "Giá",
+          "Tồn kho",
+          "Trạng thái",
+        ],
+        ...filtered.map((p) => [
+          p.sku,
+          p.name,
+          p.category,
+          p.brand,
+          p.price,
+          p.stock,
+          p.status,
+        ]),
+      ]
+        .map((row) => row.map(cell).join(","))
+        .join("\r\n");
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "san-pham.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   return (
-    <div className="space-y-6 animate-fade-in font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900">
-            Quản Lý Sản Phẩm & Danh Mục Linh Kiện
+          <span className="eyebrow text-blue-600">DANH MỤC CỬA HÀNG</span>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight">
+            Quản lý sản phẩm
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Thêm sản phẩm, tạo thêm các danh mục mới, sửa giá và điều chỉnh tồn kho linh kiện
+          <p className="mt-2 text-sm text-slate-500">
+            Giá, tồn kho và nội dung sản phẩm được lưu dùng chung trên máy chủ.
           </p>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={openNewModal}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm Linh Kiện Mới</span>
+        <div className="flex gap-2">
+          <button className="btn-secondary" onClick={exportCSV}>
+            <Download size={16} />
+            Xuất CSV
+          </button>
+          <button className="btn-primary" onClick={() => open()}>
+            <Plus size={17} />
+            Thêm sản phẩm
           </button>
         </div>
       </div>
-
-      {/* Categories Bar (View & Manage) */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-blue-600" />
-            Các Danh Mục Hiện Có ({categories.length})
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowAddCatInline(!showAddCatInline)}
-            className="text-xs text-blue-600 hover:underline font-semibold flex items-center gap-1"
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          [products.length, "Tổng sản phẩm"],
+          [products.filter((p) => p.status === "active").length, "Đang bán"],
+          [
+            products.filter((p) => p.stock > 0 && p.stock <= 10).length,
+            "Sắp hết hàng",
+          ],
+          [products.filter((p) => p.status === "draft").length, "Bản nháp"],
+        ].map(([n, label]) => (
+          <div
+            key={label}
+            className="rounded-2xl border border-slate-200 bg-white p-5"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tạo thêm danh mục mới</span>
+            <p className="text-xs text-slate-500">{label}</p>
+            <p className="mt-3 text-3xl font-bold">{n}</p>
+          </div>
+        ))}
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+        >
+          {error}
+          <button onClick={refresh} className="ml-3 underline">
+            Thử lại
           </button>
         </div>
-
-        {/* Inline Add Category input */}
-        {showAddCatInline && (
-          <div className="flex items-center gap-2 p-3 bg-blue-50 border border-blue-200 rounded-xl animate-fade-in">
-            <input
-              type="text"
-              placeholder="Nhập tên danh mục mới (VD: IC Nguồn, Màn hình OLED, Cảm biến lực...)"
-              value={newCatName}
-              onChange={(e) => setNewCatName(e.target.value)}
-              className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"
+      )}
+      {notice && (
+        <div
+          role="status"
+          className="flex items-center justify-between rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800"
+        >
+          <span className="flex items-center gap-2">
+            <Check size={17} />
+            {notice}
+          </span>
+          <button aria-label="Đóng thông báo" onClick={() => setNotice("")}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      <div className="rounded-2xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap gap-3 border-b border-slate-100 p-4">
+          <label className="relative min-w-48 flex-1">
+            <Search
+              className="absolute left-3 top-3 text-slate-400"
+              size={17}
             />
+            <input
+              aria-label="Tìm sản phẩm"
+              className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 text-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tên, SKU hoặc thương hiệu…"
+            />
+          </label>
+          <select
+            aria-label="Lọc danh mục"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">Tất cả danh mục</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Lọc trạng thái"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="">Mọi trạng thái</option>
+            <option value="active">Đang bán</option>
+            <option value="draft">Bản nháp</option>
+            <option value="archived">Lưu trữ</option>
+          </select>
+          <select
+            aria-label="Lọc tồn kho"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            value={stock}
+            onChange={(e) => setStock(e.target.value)}
+          >
+            <option value="">Mọi mức tồn kho</option>
+            <option value="low">Sắp hết (≤ 10)</option>
+            <option value="empty">Hết hàng</option>
+          </select>
+        </div>
+        {selected.length > 0 && (
+          <div className="flex items-center gap-4 bg-blue-50 px-5 py-3 text-xs text-blue-800">
+            Đã chọn {selected.length} sản phẩm
             <button
-              type="button"
-              onClick={handleAddNewCategory}
-              className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1"
+              disabled={saving}
+              onClick={() => archive(selected)}
+              className="font-bold underline"
             >
-              <Check className="w-3.5 h-3.5" />
-              <span>Thêm ngay</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAddCatInline(false)}
-              className="p-1.5 text-slate-400 hover:text-slate-600"
-            >
-              <X className="w-4 h-4" />
+              Lưu trữ đã chọn
             </button>
           </div>
         )}
-
-        <div className="flex flex-wrap gap-2 pt-1">
-          {categories.map((c) => (
-            <span
-              key={c.id}
-              className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg text-xs text-slate-700 font-medium transition group"
-            >
-              <span>{c.name}</span>
-              <button
-                type="button"
-                onClick={() => handleDeleteCategory(c.id, c.name)}
-                className="p-0.5 text-slate-400 hover:text-red-600 rounded transition"
-                title={`Xóa danh mục "${c.name}"`}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </span>
+        <div className="divide-y divide-slate-100 md:hidden">
+          {visible.map((p) => (
+            <article key={p.id} className="p-4">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  aria-label={"Chọn " + p.name}
+                  checked={selected.includes(p.id)}
+                  onChange={(e) =>
+                    setSelected(
+                      e.target.checked
+                        ? [...selected, p.id]
+                        : selected.filter((id) => id !== p.id),
+                    )
+                  }
+                  className="mt-4"
+                />
+                <img
+                  src={p.thumbnail || "/product-placeholder.svg"}
+                  alt=""
+                  className="h-14 w-14 shrink-0 rounded-xl border bg-slate-50 object-contain"
+                />
+                <div className="min-w-0 flex-1">
+                  <button
+                    onClick={() => open(p)}
+                    className="text-left text-sm font-semibold leading-6"
+                  >
+                    {p.name}
+                  </button>
+                  <p className="mt-1 text-xs text-slate-400">{p.sku}</p>
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-between gap-2 pl-6">
+                <div>
+                  <strong className="text-sm text-blue-700">
+                    {money(p.price)}
+                  </strong>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Kho: {p.stock} {p.unit} ·{" "}
+                    {p.status === "active"
+                      ? "Đang bán"
+                      : p.status === "draft"
+                        ? "Bản nháp"
+                        : "Lưu trữ"}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    aria-label={"Sửa " + p.name}
+                    onClick={() => open(p)}
+                    className="rounded-xl bg-blue-50 p-3 text-blue-600"
+                  >
+                    <Pencil size={17} />
+                  </button>
+                  <button
+                    disabled={saving || p.status === "archived"}
+                    aria-label={"Lưu trữ " + p.name}
+                    onClick={() => archive([p.id])}
+                    className="rounded-xl bg-slate-50 p-3 text-slate-500"
+                  >
+                    <Archive size={17} />
+                  </button>
+                </div>
+              </div>
+            </article>
           ))}
         </div>
-      </div>
-
-      {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="relative">
-          <input
-            type="text"
-            placeholder="Tìm theo tên linh kiện..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500"
-          />
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 font-mono border-b border-slate-200">
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500">
               <tr>
-                <th className="py-3.5 px-4">Linh Kiện</th>
-                <th className="py-3.5 px-4">Danh Mục</th>
-                <th className="py-3.5 px-4">Giá Bán</th>
-                <th className="py-3.5 px-4">Tồn Kho</th>
-                <th className="py-3.5 px-4 text-right">Thao Tác</th>
+                <th className="p-4">
+                  <input
+                    aria-label="Chọn trang hiện tại"
+                    type="checkbox"
+                    checked={
+                      visible.length > 0 &&
+                      visible.every((p) => selected.includes(p.id))
+                    }
+                    onChange={(e) =>
+                      setSelected(
+                        e.target.checked
+                          ? [
+                              ...new Set([
+                                ...selected,
+                                ...visible.map((p) => p.id),
+                              ]),
+                            ]
+                          : selected.filter(
+                              (id) => !visible.some((p) => p.id === id),
+                            ),
+                      )
+                    }
+                  />
+                </th>
+                {["Sản phẩm", "Giá bán", "Tồn kho", "Trạng thái", ""].map(
+                  (t) => (
+                    <th className="px-4 py-4 font-medium" key={t}>
+                      {t}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {filtered.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50/60 transition">
-                  <td className="py-3.5 px-4">
+            <tbody className="divide-y divide-slate-100">
+              {visible.map((p) => (
+                <tr key={p.id} className="hover:bg-slate-50">
+                  <td className="p-4">
+                    <input
+                      aria-label={"Chọn " + p.name}
+                      type="checkbox"
+                      checked={selected.includes(p.id)}
+                      onChange={(e) =>
+                        setSelected(
+                          e.target.checked
+                            ? [...selected, p.id]
+                            : selected.filter((id) => id !== p.id),
+                        )
+                      }
+                    />
+                  </td>
+                  <td className="p-4">
                     <div className="flex items-center gap-3">
-                      <img src={p.thumbnail} alt="" className="w-10 h-10 rounded-lg object-cover bg-slate-100 border shrink-0" />
-                      <div>
-                        <div className="font-semibold text-slate-800 line-clamp-1">{p.name}</div>
-                        <div className="font-mono text-[11px] text-slate-400">{p.unit}</div>
+                      <img
+                        src={p.thumbnail || "/product-placeholder.svg"}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = "/product-placeholder.svg";
+                        }}
+                        alt=""
+                        className="h-12 w-12 rounded-lg border border-slate-100 bg-slate-50 object-contain"
+                      />
+                      <div className="max-w-sm">
+                        <button
+                          onClick={() => open(p)}
+                          className="line-clamp-1 text-left font-semibold hover:text-blue-600"
+                        >
+                          {p.name}
+                        </button>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {p.sku} · {p.category}
+                        </p>
                       </div>
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 text-slate-600 font-medium">{p.category}</td>
-                  <td className="py-3.5 px-4 font-mono font-bold text-blue-700">
-                    {p.price.toLocaleString('vi-VN')} đ
-                  </td>
-                  <td className="py-3.5 px-4 font-mono">
-                    <span className={p.stock <= 50 ? 'text-amber-600 font-bold' : 'text-slate-800'}>
-                      {p.stock} {p.unit}
+                  <td className="p-4 font-semibold">{money(p.price)}</td>
+                  <td className="p-4">
+                    <span
+                      className={
+                        p.stock <= 10 ? "font-semibold text-amber-600" : ""
+                      }
+                    >
+                      {p.stock}
+                    </span>
+                    <span className="ml-1 text-xs text-slate-400">
+                      {p.unit}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
+                  <td className="p-4">
+                    <span
+                      className={
+                        "rounded-full px-2.5 py-1 text-[11px] font-semibold " +
+                        (p.status === "active"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-500")
+                      }
+                    >
+                      {p.status === "active"
+                        ? "Đang bán"
+                        : p.status === "draft"
+                          ? "Bản nháp"
+                          : "Lưu trữ"}
+                    </span>
+                  </td>
+                  <td className="p-4">
+                    <div className="flex gap-1">
                       <button
-                        type="button"
-                        onClick={() => openEditModal(p)}
-                        className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"
-                        title="Chỉnh sửa"
+                        aria-label={"Sửa " + p.name}
+                        className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-600"
+                        onClick={() => open(p)}
                       >
-                        <Edit3 className="w-4 h-4" />
+                        <Pencil size={16} />
                       </button>
                       <button
-                        type="button"
-                        onClick={() => handleDelete(p.id)}
-                        className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
-                        title="Xóa"
+                        disabled={saving || p.status === "archived"}
+                        aria-label={"Lưu trữ " + p.name}
+                        className="rounded-lg p-2 text-slate-400 hover:bg-amber-50"
+                        onClick={() => archive([p.id])}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Archive size={16} />
                       </button>
                     </div>
                   </td>
@@ -418,265 +552,377 @@ export const AdminProductsPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        {(loading || !filtered.length) && (
+          <div className="p-12 text-center text-sm text-slate-400">
+            {loading ? "Đang tải sản phẩm…" : "Không có sản phẩm phù hợp."}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 text-xs text-slate-500">
+          <span>
+            {filtered.length} sản phẩm · Trang {currentPage}/{pages}
+          </span>
+          <div className="flex gap-3">
+            <button
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              ← Trước
+            </button>
+            <button
+              disabled={currentPage === pages}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Sau →
+            </button>
+          </div>
+        </div>
       </div>
-
-      {/* Modal Add / Edit Product (SỬ DỤNG PORTAL ĐỂ 100% TOÀN MÀN HÌNH KHÔNG BỊ TRÀN HAY CẮT CẢ TRÊN LẪN DƯỚI, HỖ TRỢ UP ẢNH TRỰC TIẾP) */}
-      {isModalOpen && createPortal(
-        <div className="fixed inset-0 z-[9999] overflow-y-auto p-4 sm:p-6 flex justify-center items-start sm:items-center bg-slate-950/80 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-2xl max-h-[85vh] my-auto bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-            {/* Header: sticky top-0 */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-900 to-blue-950 text-white flex items-center justify-between shrink-0 sticky top-0 z-10">
-              <h3 className="text-base font-bold font-display">
-                {selectedProduct ? 'Chỉnh Sửa Linh Kiện' : 'Thêm Linh Kiện Mới'}
-              </h3>
+      <details className="rounded-2xl border border-slate-200 bg-white p-5">
+        <summary className="cursor-pointer text-sm font-semibold">
+          Quản lý danh mục ({categories.length})
+        </summary>
+        <form
+          className="mt-4 flex gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (categoryBusy) return;
+            setCategoryBusy(true);
+            try {
+              if (!newCategory.trim()) return;
+              await db.saveCategory({
+                id: crypto.randomUUID(),
+                name: newCategory.trim(),
+                slug: slugify(newCategory),
+              });
+              setNewCategory("");
+              await refresh();
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setCategoryBusy(false);
+            }
+          }}
+        >
+          <input
+            aria-label="Tên danh mục mới"
+            required
+            value={newCategory}
+            onChange={(e) => setNewCategory(e.target.value)}
+            placeholder="Tên danh mục mới"
+            className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"
+          />
+          <button disabled={categoryBusy} className="btn-primary py-2">
+            Thêm
+          </button>
+        </form>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <span
+              key={c.id}
+              className="inline-flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs"
+            >
+              {c.name}
+              <button
+                aria-label={"Xóa danh mục " + c.name}
+                onClick={async () => {
+                  if (!confirm("Xóa danh mục " + c.name + "?")) return;
+                  try {
+                    await db.deleteCategory(c.id);
+                    await refresh();
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
+              >
+                <X size={13} />
+              </button>
+            </span>
+          ))}
+        </div>
+      </details>
+      {form && (
+        <Dialog
+          title={
+            products.some((p) => p.id === form.id)
+              ? "Chỉnh sửa sản phẩm"
+              : "Thêm sản phẩm mới"
+          }
+          onClose={() => !saving && setForm(null)}
+        >
+          <form onSubmit={save}>
+            <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+              <label className="field-label sm:col-span-2">
+                Tên sản phẩm
+                <input
+                  className="field-input"
+                  required
+                  maxLength={250}
+                  value={form.name}
+                  onChange={(e) => edit({ name: e.target.value })}
+                />
+              </label>
+              <label className="field-label">
+                SKU
+                <input
+                  className="field-input"
+                  required
+                  maxLength={80}
+                  value={form.sku}
+                  onChange={(e) => edit({ sku: e.target.value })}
+                />
+              </label>
+              <label className="field-label">
+                Thương hiệu
+                <input
+                  className="field-input"
+                  value={form.brand}
+                  onChange={(e) => edit({ brand: e.target.value })}
+                />
+              </label>
+              <label className="field-label">
+                Danh mục
+                <select
+                  aria-label="Danh mục"
+                  className="field-input"
+                  required
+                  value={form.categorySlug}
+                  onChange={(e) => edit({ categorySlug: e.target.value })}
+                >
+                  <option value="">Chọn danh mục</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.slug}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field-label">
+                Đơn vị tính
+                <input
+                  className="field-input"
+                  required
+                  value={form.unit}
+                  onChange={(e) => edit({ unit: e.target.value })}
+                />
+              </label>
+              <label className="field-label">
+                Giá bán (₫)
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  className="field-input"
+                  value={form.price}
+                  onChange={(e) => edit({ price: e.target.valueAsNumber })}
+                />
+              </label>
+              <label className="field-label">
+                Giá niêm yết (tùy chọn)
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="field-input"
+                  value={form.comparePrice ?? ""}
+                  onChange={(e) =>
+                    edit({
+                      comparePrice: e.target.value
+                        ? e.target.valueAsNumber
+                        : undefined,
+                    })
+                  }
+                />
+              </label>
+              <label className="field-label">
+                Tồn kho
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  className="field-input"
+                  value={form.stock}
+                  onChange={(e) => edit({ stock: e.target.valueAsNumber })}
+                />
+              </label>
+              <label className="field-label">
+                Hiển thị
+                <select
+                  aria-label="Hiển thị"
+                  className="field-input"
+                  value={form.status}
+                  onChange={(e) =>
+                    edit({ status: e.target.value as Product["status"] })
+                  }
+                >
+                  <option value="draft">Bản nháp</option>
+                  <option value="active">Đang bán</option>
+                  <option value="archived">Lưu trữ</option>
+                </select>
+              </label>
+              <div className="rounded-xl border border-dashed border-slate-300 p-4 sm:col-span-2">
+                <div className="flex items-center gap-4">
+                  <img
+                    src={form.thumbnail || "/product-placeholder.svg"}
+                    alt="Ảnh sản phẩm"
+                    className="h-20 w-20 rounded-xl bg-slate-50 object-contain"
+                  />
+                  <label className="cursor-pointer text-sm font-semibold text-blue-600">
+                    <ImagePlus className="mb-2" size={20} />
+                    {imageBusy ? "Đang xử lý…" : "Tải ảnh sản phẩm"}
+                    <input
+                      disabled={imageBusy}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={(e) => uploadImage(e.target.files?.[0])}
+                    />
+                    <span className="mt-1 block text-xs font-normal text-slate-400">
+                      JPG, PNG, WebP · tối đa 5 MB
+                    </span>
+                  </label>
+                </div>
+                <label className="field-label mt-4">
+                  Hoặc URL ảnh HTTPS
+                  <input
+                    className="field-input"
+                    value={
+                      form.thumbnail.startsWith("data:") ? "" : form.thumbnail
+                    }
+                    onChange={(e) =>
+                      edit({
+                        thumbnail: e.target.value,
+                        images: [e.target.value, ...form.images.slice(1)],
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <label className="field-label sm:col-span-2">
+                Mô tả
+                <textarea
+                  className="field-input"
+                  rows={4}
+                  value={form.description}
+                  onChange={(e) => edit({ description: e.target.value })}
+                />
+              </label>
+              <label className="field-label sm:col-span-2">
+                Datasheet (HTTPS)
+                <input
+                  type="url"
+                  className="field-input"
+                  value={form.datasheetUrl || ""}
+                  onChange={(e) => edit({ datasheetUrl: e.target.value })}
+                />
+              </label>
+              <label className="field-label sm:col-span-2">
+                Đường dẫn sản phẩm
+                <input
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  className="field-input"
+                  placeholder="Tự tạo từ tên sản phẩm"
+                  value={form.slug}
+                  onChange={(e) => edit({ slug: e.target.value })}
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-sm font-medium text-slate-600">
+                    Thông số kỹ thuật
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      edit({
+                        attributes: [
+                          ...form.attributes,
+                          { name: "", value: "" },
+                        ],
+                      })
+                    }
+                    className="text-xs font-semibold text-blue-600"
+                  >
+                    + Thêm thông số
+                  </button>
+                </div>
+                {form.attributes.map((a, i) => (
+                  <div key={i} className="mb-2 flex gap-2">
+                    <input
+                      aria-label={"Tên thông số " + (i + 1)}
+                      placeholder="Tên thông số"
+                      required
+                      className="field-input mt-0"
+                      value={a.name}
+                      onChange={(e) =>
+                        edit({
+                          attributes: form.attributes.map((x, j) =>
+                            j === i ? { ...x, name: e.target.value } : x,
+                          ),
+                        })
+                      }
+                    />
+                    <input
+                      aria-label={"Giá trị thông số " + (i + 1)}
+                      placeholder="Giá trị"
+                      required
+                      className="field-input mt-0"
+                      value={a.value}
+                      onChange={(e) =>
+                        edit({
+                          attributes: form.attributes.map((x, j) =>
+                            j === i ? { ...x, value: e.target.value } : x,
+                          ),
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      aria-label="Xóa thông số"
+                      onClick={() =>
+                        edit({
+                          attributes: form.attributes.filter((_, j) => j !== i),
+                        })
+                      }
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={!!form.isFeatured}
+                  onChange={(e) => edit({ isFeatured: e.target.checked })}
+                />
+                Hiển thị trong sản phẩm nổi bật
+              </label>
+              {formError && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 sm:col-span-2"
+                >
+                  {formError}
+                </p>
+              )}
+            </div>
+            <div className="sticky bottom-0 flex justify-end gap-3 border-t border-slate-100 bg-white p-5">
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
+                disabled={saving}
+                className="btn-secondary"
+                onClick={() => setForm(null)}
               >
-                <X className="w-5 h-5" />
+                Hủy
+              </button>
+              <button disabled={saving || imageBusy} className="btn-primary">
+                {saving ? "Đang lưu…" : "Lưu sản phẩm"}
               </button>
             </div>
-
-            <form onSubmit={handleSaveProduct} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              {/* Scrollable Form Body */}
-              <div className="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs flex-1 min-h-0">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">Tên sản phẩm linh kiện:</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="VD: Vi điều khiển ESP32-WROOM-32D 38 chân..."
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Giá bán (VNĐ):</label>
-                    <input
-                      type="number"
-                      required
-                      min="0"
-                      value={price}
-                      onChange={(e) => setPrice(Number(e.target.value))}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs font-bold text-blue-700"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Tồn kho:</label>
-                    <input
-                      type="number"
-                      required
-                      min="0"
-                      value={stock}
-                      onChange={(e) => setStock(Number(e.target.value))}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* Category selection with inline addition */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-700 font-semibold">Danh mục sản phẩm:</label>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddCatInline(!showAddCatInline)}
-                      className="text-blue-600 hover:underline text-[11px] font-semibold cursor-pointer"
-                    >
-                      + Thêm danh mục mới
-                    </button>
-                  </div>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-xs"
-                  >
-                    {categories.map(c => (
-                      <option key={c.id} value={c.name}>{c.name}</option>
-                    ))}
-                  </select>
-
-                  {showAddCatInline && (
-                    <div className="mt-2 flex items-center gap-1.5 p-2 bg-blue-50 border border-blue-200 rounded-xl animate-fade-in">
-                      <input
-                        type="text"
-                        placeholder="Tên danh mục mới (VD: Cảm biến khoảng cách...)"
-                        value={newCatName}
-                        onChange={(e) => setNewCatName(e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddNewCategory}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold cursor-pointer transition"
-                      >
-                        Thêm
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* DIRECT IMAGE UPLOAD SECTION (Tải ảnh trực tiếp từ máy tính/điện thoại hoặc nhập link URL) */}
-                <div className="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/70 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-slate-800 font-bold flex items-center gap-1.5 text-xs">
-                      <ImageIcon className="w-4 h-4 text-blue-600" />
-                      <span>Hình Ảnh Linh Kiện:</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setImageInputMode(imageInputMode === 'upload' ? 'url' : 'upload')}
-                      className="text-[11px] text-blue-600 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
-                    >
-                      {imageInputMode === 'upload' ? (
-                        <>
-                          <LinkIcon className="w-3 h-3" />
-                          <span>Hoặc dùng link URL ảnh</span>
-                        </>
-                      ) : (
-                        <>
-                          <UploadCloud className="w-3 h-3" />
-                          <span>Tải ảnh từ máy tính</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {imageInputMode === 'upload' ? (
-                    <div>
-                      {thumbnail ? (
-                        <div className="flex items-center gap-3.5 p-2.5 bg-white rounded-xl border border-slate-200 shadow-xs">
-                          <img
-                            src={thumbnail}
-                            alt="Preview linh kiện"
-                            className="w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-lg bg-slate-50 border border-slate-200 p-1 shrink-0"
-                          />
-                          <div className="flex-1 min-w-0 space-y-1.5">
-                            <div className="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Đã tải ảnh lên thành công</span>
-                            </div>
-                            <p className="text-[10px] text-slate-400 line-clamp-1">
-                              Ảnh đã được tự động nén tối ưu hiển thị nhanh siêu nhẹ
-                            </p>
-                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                              <label className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 rounded-lg text-xs font-semibold cursor-pointer transition flex items-center gap-1">
-                                <RefreshCw className="w-3 h-3" />
-                                <span>Đổi ảnh khác</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={handleImageFileChange}
-                                  className="hidden"
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => setThumbnail('')}
-                                className="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-semibold cursor-pointer transition flex items-center gap-1"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                <span>Xóa ảnh</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <label
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={handleDropImage}
-                          className="border-2 border-dashed border-blue-200 hover:border-blue-500 bg-white hover:bg-blue-50/50 rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center cursor-pointer transition group"
-                        >
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImageFileChange}
-                            className="hidden"
-                          />
-                          <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mb-2 group-hover:scale-110 transition shadow-inner">
-                            {isUploadingImage ? (
-                              <RefreshCw className="w-5 h-5 animate-spin" />
-                            ) : (
-                              <UploadCloud className="w-5 h-5" />
-                            )}
-                          </div>
-                          <div className="text-xs font-bold text-slate-800">
-                            {isUploadingImage ? 'Đang nén và xử lý ảnh...' : 'Nhấn vào đây để tải ảnh trực tiếp từ máy tính'}
-                          </div>
-                          <div className="text-[11px] text-slate-400 mt-1">
-                            Hỗ trợ chọn file ảnh từ máy hoặc kéo thả vào đây (JPG, PNG, WebP)
-                          </div>
-                        </label>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <input
-                        type="url"
-                        placeholder="Dán link ảnh tại đây (VD: https://images.unsplash.com/...)"
-                        value={thumbnail}
-                        onChange={(e) => setThumbnail(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-blue-500"
-                      />
-                      {thumbnail && (
-                        <div className="flex items-center gap-2 p-1.5 bg-white rounded-lg border border-slate-200">
-                          <img src={thumbnail} alt="Preview" className="w-10 h-10 object-contain rounded bg-slate-50 border shrink-0" />
-                          <span className="text-[11px] text-slate-500 truncate font-mono">{thumbnail}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">Link Datasheet PDF (tùy chọn):</label>
-                  <input
-                    type="url"
-                    placeholder="https://..."
-                    value={datasheetUrl}
-                    onChange={(e) => setDatasheetUrl(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">Mô tả sản phẩm:</label>
-                  <textarea
-                    rows={3}
-                    placeholder="Nhập thông số kỹ thuật, ứng dụng hoặc mô tả linh kiện..."
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Sticky Footer: luôn hiển thị ở dưới đáy modal, không bao giờ bị cắt */}
-              <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3 shrink-0 sticky bottom-0 z-10">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-600 hover:bg-slate-100 rounded-xl text-xs font-semibold cursor-pointer transition"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow cursor-pointer"
-                >
-                  {isSaving ? <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>Lưu Sản Phẩm</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+          </form>
+        </Dialog>
       )}
     </div>
   );

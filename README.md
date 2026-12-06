@@ -18,6 +18,7 @@ Mở http://localhost:3000. Khi chưa cấu hình Supabase, trang công khai ch�
    - `supabase/migrations/20261120_init_schema.sql`
    - `supabase/migrations/20261206_secure_shared_store.sql`
    - `supabase/migrations/20261206_verified_owner_admin.sql`
+   - `supabase/migrations/20261207_pcb_file_mime.sql`
      Nếu đã chạy migration cũ, chỉ chạy migration mới. Chạy hai migration liên tiếp trong giai đoạn thiết lập, trước khi mở cho khách. Migration mới thay toàn bộ policy cũ của năm bảng cửa hàng.
 3. Chỉ chạy `supabase/seed.sql` nếu cần danh mục mẫu. File này không sửa các sản phẩm có SKU đã tồn tại. Có thể tạo lại bằng `npx tsx scripts/generate-seed.ts`.
 4. Trong Supabase Authentication, bật Anonymous Sign-ins để khách vãng lai tạo phiên đặt hàng. Cấu hình CAPTCHA, giới hạn tần suất xác thực và bảo vệ ở cổng mạng theo lưu lượng thực tế. RPC giới hạn số đơn và số lần tra cứu theo phiên; cơ chế này không thay thế giới hạn theo IP.

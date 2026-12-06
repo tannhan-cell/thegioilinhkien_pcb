@@ -86,3 +86,7 @@ npm audit
 ## Pháp lý & vận hành
 
 Xem [docs/LAUNCH.md](docs/LAUNCH.md). Các sửa đổi kỹ thuật và chính sách không phải chứng nhận tuân thủ pháp luật. Chủ website cần xác minh thông tin pháp nhân, thủ tục thương mại điện tử, nhà cung cấp dữ liệu, thời hạn lưu giữ, đánh giá tác động và quy trình xử lý yêu cầu/sự cố theo trường hợp thực tế.
+
+## Khi triển khai với cấu hình dữ liệu chưa hợp lệ
+
+Vite kiểm tra URL và public key khi build. Nếu thiếu cấu hình, khóa công khai không hợp lệ hoặc DNS dự án không tồn tại, bản build hiển thị danh mục tham khảo cố định kèm thông báo bảo trì và tắt đặt hàng/quản trị trực tuyến. Không nhận đơn giả hoặc ghi dữ liệu dùng chung vào trình duyệt. Khi Supabase hoạt động và đã áp dụng migration, cấu hình lại biến môi trường rồi redeploy để bật cửa hàng đầy đủ. Lỗi mạng tạm thời không tự đổi sang danh mục mẫu.

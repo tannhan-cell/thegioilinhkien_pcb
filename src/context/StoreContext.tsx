@@ -99,7 +99,7 @@ export function useStore() {
   return value;
 }
 export function StoreStatus() {
-  const { error, refresh } = useStore();
+  const { error, refresh, settings } = useStore();
   if (error)
     return (
       <div
@@ -118,8 +118,15 @@ export function StoreStatus() {
         role="status"
         className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-900"
       >
-        Bản xem trước · Chưa kết nối dữ liệu cửa hàng. Đặt hàng trực tuyến sẽ
-        khả dụng sau khi kết nối máy chủ.
+        Đặt hàng trực tuyến đang bảo trì · Danh mục và giá chỉ để tham khảo.
+        Liên hệ{" "}
+        <a
+          className="font-semibold underline"
+          href={"tel:" + settings.hotline.replace(/\D/g, "")}
+        >
+          {settings.hotline}
+        </a>{" "}
+        để xác nhận và đặt hàng.
       </div>
     );
   return null;

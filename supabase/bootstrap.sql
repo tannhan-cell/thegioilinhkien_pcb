@@ -407,6 +407,27 @@ do $$ begin
     if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and tablename='system_settings') then alter publication supabase_realtime add table public.system_settings; end if;
   end if;
 end $$;
+-- Approved owner emails are configured privately by the database operator.
+create table if not exists private.store_owners (
+  email text primary key check (email = lower(trim(email))),
+  created_at timestamptz not null default now()
+);
+alter table private.store_owners enable row level security;
+revoke all on private.store_owners from public, anon, authenticated;
+
+create or replace function private.assign_verified_store_owner() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.email_confirmed_at is not null and not coalesce(new.is_anonymous, false)
+    and exists (select 1 from private.store_owners where email = lower(new.email)) then
+    new.raw_app_meta_data := coalesce(new.raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb;
+  end if;
+  return new;
+end $$;
+revoke all on function private.assign_verified_store_owner() from public, anon, authenticated;
+drop trigger if exists assign_verified_store_owner on auth.users;
+create trigger assign_verified_store_owner before insert or update of email, email_confirmed_at
+on auth.users for each row execute function private.assign_verified_store_owner();
 update public.system_settings set "shop_name" = 'Thế Giới Linh Kiện & PCB', "hotline" = '0392.733.577', "zalo_phone" = '0392733577', "facebook_url" = 'https://www.facebook.com/nhan.votan.395', "email" = 'votannhan8@gmail.com', "address" = 'Làng Đại Học, Phường Đông Hòa, TP. Thủ Đức, TP. HCM (Giao hàng toàn quốc)', "bank_code" = 'MB', "bank_name" = 'MBBank (Quân Đội)', "bank_account" = '0392733577', "bank_owner" = 'VO TAN NHAN', "default_shipping_fee" = 30000, "free_shipping_threshold" = 500000, "announcement_text" = 'Nhận gia công PCB & PCBA từ số lượng nhỏ. Liên hệ để được tư vấn cấu hình phù hợp.', "show_announcement" = true, "announcement_speed" = 22, "announcement_bg_color" = '#0284c7', "announcement_text_color" = '#ffffff' where id = 'default';
 -- Optional sample catalog. Review before running; existing rows are preserved.
 insert into public.categories ("id","name","slug","description","icon") values ('c732dc8f-b8f9-773f-4265-f4b199ebe9df','ARDUINO','arduino','Arduino Uno R3, Mega 2560, Nano, Pro Mini và phụ kiện shield','fa-microchip') on conflict (slug) do nothing;

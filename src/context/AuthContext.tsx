@@ -7,6 +7,7 @@ interface AuthContextType {
   isAdmin: boolean;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithEmailLink: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -66,9 +67,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     if (result?.error) throw result.error;
     setUser(null);
   };
+  const loginWithEmailLink = async (email: string) => {
+    if (!supabase) throw new Error("Chưa cấu hình Supabase cho cửa hàng.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      throw new Error("Vui lòng nhập email hợp lệ trước khi nhận liên kết.");
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: window.location.origin + "/admin270906",
+      },
+    });
+    if (error)
+      throw new Error(
+        "Chưa gửi được liên kết đăng nhập. Vui lòng thử lại sau ít phút.",
+      );
+  };
   return (
     <AuthContext.Provider
-      value={{ user, isAdmin: user?.role === "admin", loading, login, logout }}
+      value={{
+        user,
+        isAdmin: user?.role === "admin",
+        loading,
+        login,
+        loginWithEmailLink,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

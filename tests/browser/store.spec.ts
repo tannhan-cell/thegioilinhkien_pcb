@@ -387,3 +387,34 @@ test("Failed server writes keep editor open and show an error", async ({
     "không có quyền",
   );
 });
+
+test("Admin can request an email link without a password", async ({ page }) => {
+  await setup(page);
+  let request: any;
+  await page.route("https://*.supabase.co/auth/v1/otp**", async (route) => {
+    request = route.request().postDataJSON();
+    await route.fulfill({ json: {} });
+  });
+  await page.goto("/admin270906");
+  await page
+    .getByRole("button", {
+      name: "Nhận liên kết đăng nhập qua email",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("email hợp lệ");
+  expect(request).toBeUndefined();
+  await page.getByLabel("Email", { exact: true }).fill("owner@example.com");
+  await page
+    .getByRole("button", {
+      name: "Nhận liên kết đăng nhập qua email",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("status")).toContainText("Đã yêu cầu liên kết");
+  expect(request.email).toBe("owner@example.com");
+  expect(request.create_user).toBe(true);
+  await expect(
+    page.getByRole("heading", { name: "Đăng nhập quản trị" }),
+  ).toBeVisible();
+});

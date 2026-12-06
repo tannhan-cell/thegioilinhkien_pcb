@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "tsx tests/database.test.ts && tsx tests/notify.test.ts && tsx tests/deployment.test.ts",
+    "test": "tsx tests/database.test.ts && tsx tests/owner-admin.test.ts && tsx tests/notify.test.ts && tsx tests/deployment.test.ts",
     "test:e2e": "playwright test",
     "db:prepare": "tsx scripts/generate-seed.ts"
   },

@@ -6,11 +6,10 @@ import path from "path";
 // https://vitejs.dev/config/
 export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
-  const backend = await backendConfig(
-    env.VITE_SUPABASE_URL,
-    env.VITE_SUPABASE_ANON_KEY,
-    mode,
-  );
+  // Public Config variables take precedence over legacy write-only Vercel secrets.
+  const backendUrl = env.VITE_PUBLIC_SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const backendKey = env.VITE_PUBLIC_SUPABASE_KEY || env.VITE_SUPABASE_ANON_KEY;
+  const backend = await backendConfig(backendUrl, backendKey, mode);
   if (!backend.enabled)
     console.warn(
       "Shared backend unavailable: " +
@@ -18,12 +17,14 @@ export default defineConfig(async ({ mode }) => {
         ". Publishing read-only reference catalog; online ordering disabled.",
     );
   return {
-    define: backend.enabled
-      ? {}
-      : {
-          "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(""),
-          "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(""),
-        },
+    define: {
+      "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(
+        backend.enabled ? backendUrl : "",
+      ),
+      "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(
+        backend.enabled ? backendKey : "",
+      ),
+    },
     plugins: [react()],
     resolve: {
       alias: {

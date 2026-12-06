@@ -79,6 +79,12 @@ const bootstrap = [
       "utf8",
     ),
   ),
+  body(
+    readFileSync(
+      "supabase/migrations/20261206_verified_owner_admin.sql",
+      "utf8",
+    ),
+  ),
   "update public.system_settings set " +
     Object.entries(settings)
       .map(([key, value]) => '"' + key + '" = ' + literal(value))

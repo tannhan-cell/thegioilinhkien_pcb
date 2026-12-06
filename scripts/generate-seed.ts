@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import {
   INITIAL_PRODUCTS,
   INITIAL_CATEGORIES,
@@ -65,6 +65,35 @@ sql +=
     insert("products", { ...p, id: uuid(p.sku) }, "sku"),
   ).join("\n") + "\ncommit;\n";
 writeFileSync("supabase/seed.sql", sql);
+const body = (text: string) =>
+  text.replace(/^begin;\r?\n/m, "").replace(/\r?\ncommit;\s*$/, "");
+const settings = snake(DEFAULT_SETTINGS);
+const bootstrap = [
+  "-- New Supabase projects only. Creates the schema, final RLS and catalog atomically.",
+  "begin;",
+  "do $$ begin if to_regclass('public.products') is not null or to_regclass('public.orders') is not null or to_regclass('public.system_settings') is not null then raise exception 'Existing store detected. Use the upgrade migration instead of bootstrap.'; end if; end $$;",
+  readFileSync("supabase/migrations/20261120_init_schema.sql", "utf8"),
+  body(
+    readFileSync(
+      "supabase/migrations/20261206_secure_shared_store.sql",
+      "utf8",
+    ),
+  ),
+  body(
+    readFileSync(
+      "supabase/migrations/20261206_verified_owner_admin.sql",
+      "utf8",
+    ),
+  ),
+  "update public.system_settings set " +
+    Object.entries(settings)
+      .map(([key, value]) => '"' + key + '" = ' + literal(value))
+      .join(", ") +
+    " where id = 'default';",
+  body(sql),
+  "commit;\n",
+].join("\n");
+writeFileSync("supabase/bootstrap.sql", bootstrap);
 console.log(
   "Generated optional catalog seed: " +
     INITIAL_CATEGORIES.length +

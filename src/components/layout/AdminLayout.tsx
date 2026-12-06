@@ -16,11 +16,13 @@ import { isSupabaseConfigured } from "../../lib/supabase";
 export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { user, isAdmin, loading, login, logout } = useAuth();
+  const { user, isAdmin, loading, login, loginWithEmailLink, logout } =
+    useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
   useEffect(() => {
     const report = (e: Event) => setError((e as CustomEvent<string>).detail);
     window.addEventListener("store:error", report);
@@ -54,6 +56,12 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({
           <p className="mt-2 text-sm text-slate-500">
             Quản lý cửa hàng ở mọi nơi với tài khoản được cấp quyền.
           </p>
+          {user && (
+            <p role="alert" className="mt-4 text-sm text-amber-700">
+              Email này chưa được cấp quyền quản trị. Vui lòng đăng nhập bằng
+              email chủ cửa hàng đã đăng ký.
+            </p>
+          )}
           {!isSupabaseConfigured && (
             <p
               role="status"
@@ -113,6 +121,43 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({
               {busy ? "Đang đăng nhập…" : "Đăng nhập"}
             </button>
           </form>
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <p className="mb-3 text-xs leading-6 text-slate-500">
+              Lần đầu đăng nhập hoặc chưa có mật khẩu? Nhập email đã được cấp
+              quyền ở trên, rồi nhận liên kết đăng nhập.
+            </p>
+            <button
+              type="button"
+              disabled={busy || !isSupabaseConfigured}
+              className="btn-secondary w-full"
+              onClick={async () => {
+                if (busy) return;
+                setBusy(true);
+                setError("");
+                setLinkSent(false);
+                try {
+                  await loginWithEmailLink(email);
+                  setLinkSent(true);
+                } catch (err) {
+                  setError((err as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Nhận liên kết đăng nhập qua email
+            </button>
+            {linkSent && (
+              <p
+                role="status"
+                className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-800"
+              >
+                Đã yêu cầu liên kết đăng nhập. Hãy kiểm tra hộp thư và thư rác,
+                rồi mở liên kết trong cùng trình duyệt. Chỉ email đã được cấp
+                quyền mới truy cập được quản trị.
+              </p>
+            )}
+          </div>
           <Link
             to="/"
             className="mt-6 block text-center text-sm text-slate-500"
